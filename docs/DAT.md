@@ -338,7 +338,7 @@ Typography: **Space Grotesk** (headings 28/700, numbers 18–44/600–700), **In
 | # | Milestone | Content |
 |---|---|---|
 | M1 | Skeleton | Project, Hilt, Room, DataStore, theme (dark/light), navigation, Today screen with **manual** events, DayCalculator + tests |
-| M2 | Geofence + alerts | Onboarding/permissions, workplace setup (use my location / map pin / radius), geofencing, ongoing notification, enter/exit + lunch + target alerts |
+| M2 | Geofence + alerts | Onboarding/permissions, workplace setup (use my location / map pin / radius), geofencing, ongoing notification, enter/exit + lunch + target alerts — **done in code** (map pin replaced by pasted coordinates / Maps link until M8) |
 | M3 | Badge + Wi-Fi | STid notification listener + classifier, Wi-Fi detection, FusionEngine, Detection screen, missed-badge alert, Quick fix sheet + QS tile |
 | M4 | History & calendar | History (week/month), Calendar, day types, holidays, Ramadan schedule, balances |
 | M5 | Evidence | PDF/CSV export, HR import + column mapping + Compare screen |

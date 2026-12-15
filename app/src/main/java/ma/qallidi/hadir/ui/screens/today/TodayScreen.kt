@@ -59,7 +59,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalContext
+import ma.qallidi.hadir.signals.Permissions
 import ma.qallidi.hadir.BuildConfig
 import ma.qallidi.hadir.domain.engine.DurationFormatter
 import ma.qallidi.hadir.domain.model.Direction
@@ -78,14 +81,20 @@ private val HM = DateTimeFormatter.ofPattern("HH:mm")
 private val DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 
 @Composable
-fun TodayRoute(vm: TodayViewModel = hiltViewModel()) {
+fun TodayRoute(onOpenSettings: () -> Unit, vm: TodayViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
-    TodayScreen(state, vm::onEvent)
+    val context = LocalContext.current
+    var permissionsReady by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(Unit) {
+        permissionsReady = Permissions.status(context).ready
+        onPauseOrDispose { }
+    }
+    TodayScreen(state, setupNeeded = !permissionsReady || !state.hasWorkplace, onOpenSettings = onOpenSettings, onEvent = vm::onEvent)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TodayScreen(state: TodayUiState, onEvent: (TodayEvent) -> Unit) {
+fun TodayScreen(state: TodayUiState, setupNeeded: Boolean, onOpenSettings: () -> Unit, onEvent: (TodayEvent) -> Unit) {
     val c = Hadir.colors
     val s = state.summary
     val fmt = { i: Instant -> i.atZone(state.zone).format(HM) }
@@ -101,6 +110,8 @@ fun TodayScreen(state: TodayUiState, onEvent: (TodayEvent) -> Unit) {
     ) {
         Text(state.now.atZone(state.zone).format(DAY), color = c.muted, fontSize = 13.sp)
         Text("Today", style = MaterialTheme.typography.headlineLarge, color = c.ink)
+
+        if (setupNeeded) SetupBanner(onOpenSettings)
 
         StatusCard(state, fmt)
 
@@ -289,6 +300,27 @@ private fun SignalSource.label() = when (this) {
     SignalSource.MANUAL -> "Manual"
 }
 
+@Composable
+private fun SetupBanner(onOpenSettings: () -> Unit) {
+    val c = Hadir.colors
+    GlassCard {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconDisc(Icons.Filled.LocationOn, c.gold.copy(alpha = 0.22f), c.outsideText, size = 40)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Finish setup", fontWeight = FontWeight.SemiBold, color = c.ink)
+                Text("Set your office and allow location so Hadir can track you automatically.", fontSize = 12.sp, color = c.muted)
+            }
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = onOpenSettings,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = c.button, contentColor = c.buttonInk),
+            ) { Text("Set up") }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TestSignals(onEvent: (TodayEvent) -> Unit) {
@@ -296,7 +328,7 @@ private fun TestSignals(onEvent: (TodayEvent) -> Unit) {
     GlassCard {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Test signals (debug build)", fontWeight = FontWeight.SemiBold, color = c.ink)
-            Text("Until real detection lands (M2–M3), simulate what the phone will receive.", fontSize = 12.sp, color = c.muted)
+            Text("Simulate signals while testing. GPS is live from M2; STid and Wi-Fi arrive in M3.", fontSize = 12.sp, color = c.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     "Enter (GPS)" to TodayEvent.TestSignal(SignalSource.GEOFENCE, SignalKind.ENTER),

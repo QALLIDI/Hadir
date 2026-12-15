@@ -7,10 +7,19 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import ma.qallidi.hadir.data.db.HadirDatabase
 import java.time.Clock
 import java.time.ZoneId
+import javax.inject.Qualifier
 import javax.inject.Singleton
+
+/** Scope that outlives screens: receivers, alarms and background refreshes run here. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ApplicationScope
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -29,4 +38,9 @@ object AppModule {
     @Provides
     @Singleton
     fun zone(): ZoneId = ZoneId.of("Africa/Casablanca")
+
+    @Provides
+    @Singleton
+    @ApplicationScope
+    fun applicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }

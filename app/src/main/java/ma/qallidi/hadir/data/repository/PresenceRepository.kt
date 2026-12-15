@@ -35,6 +35,8 @@ class PresenceRepository @Inject constructor(
     fun observeDay(day: LocalDate): Flow<List<PresenceEvent>> =
         events.observeDay(day.toString()).map { list -> list.map { it.toDomain() } }
 
+    suspend fun eventsOn(day: LocalDate): List<PresenceEvent> = events.getDay(day.toString()).map { it.toDomain() }
+
     /** Records a raw signal (always kept) and updates the day's presence events through the fusion engine. */
     suspend fun record(signal: Signal, rules: WorkRules = WorkRules()): FusionChange = db.withTransaction {
         val now = clock.millis()

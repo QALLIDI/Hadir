@@ -61,7 +61,7 @@ The APK for the phone comes from GitHub Actions: Actions tab → latest run → 
 
 - STid package: `com.stid.stidmobileid` — confirm on device.
 - STid notification texts (success / failure / out of range): **TODO — screenshots pending.**
-- Office location + badge entrance: **TODO.**
+- Office location: set in the app (Settings → Workplace), never hard-coded.
 - Office Wi-Fi SSID(s): **TODO.**
 - HR report sample: **TODO.**
 - Company rules (target, lunch window/limit, Ramadan hours): defaults in DAT §2.1 until confirmed.

@@ -1,0 +1,30 @@
+package ma.qallidi.hadir.di
+
+import android.content.Context
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import ma.qallidi.hadir.alerts.AlertCoordinator
+import ma.qallidi.hadir.data.prefs.SettingsRepository
+import ma.qallidi.hadir.signals.SignalRecorder
+import ma.qallidi.hadir.signals.geofence.GeofenceRegistrar
+import java.time.Clock
+
+/** Dependencies for broadcast receivers, which Android creates itself. */
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface ReceiverEntryPoint {
+    fun recorder(): SignalRecorder
+    fun alerts(): AlertCoordinator
+    fun registrar(): GeofenceRegistrar
+    fun settings(): SettingsRepository
+    fun clock(): Clock
+
+    @ApplicationScope
+    fun scope(): CoroutineScope
+}
+
+fun Context.receiverEntryPoint(): ReceiverEntryPoint =
+    EntryPointAccessors.fromApplication(applicationContext, ReceiverEntryPoint::class.java)

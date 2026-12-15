@@ -40,6 +40,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ma.qallidi.hadir.ui.screens.other.PlaceholderScreen
+import ma.qallidi.hadir.ui.screens.settings.SettingsRoute
 import ma.qallidi.hadir.ui.screens.today.TodayRoute
 import ma.qallidi.hadir.ui.theme.Hadir
 
@@ -61,10 +62,18 @@ fun HadirNavHost() {
     Box(Modifier.fillMaxSize().background(Hadir.colors.sky)) {
         Column(Modifier.fillMaxSize()) {
             NavHost(nav, startDestination = "today", modifier = Modifier.weight(1f)) {
-                composable("today") { TodayRoute() }
+                composable("today") {
+                    TodayRoute(onOpenSettings = {
+                        nav.navigate("settings") {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    })
+                }
                 composable("calendar") { PlaceholderScreen("Calendar", "Day types, balance and Ramadan schedule arrive in milestone M4.") }
                 composable("history") { PlaceholderScreen("History", "Week and month history, export and HR comparison arrive in M4–M5.") }
-                composable("settings") { PlaceholderScreen("Settings", "Workplace, geofence and alert settings arrive in M2.") }
+                composable("settings") { SettingsRoute() }
             }
             PillNav(current) { route ->
                 nav.navigate(route) {

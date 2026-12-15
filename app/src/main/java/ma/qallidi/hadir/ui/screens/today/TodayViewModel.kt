@@ -14,7 +14,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.data.repository.PresenceRepository
+import ma.qallidi.hadir.signals.SignalRecorder
 import ma.qallidi.hadir.domain.engine.DayCalculator
 import ma.qallidi.hadir.domain.engine.FusionEngine
 import ma.qallidi.hadir.domain.model.DaySummary
@@ -36,6 +38,7 @@ data class TodayUiState(
     val events: List<PresenceEvent>,
     val summary: DaySummary,
     val missedBadge: PresenceEvent?,
+    val hasWorkplace: Boolean = true,
 )
 
 sealed interface TodayEvent {
@@ -47,11 +50,11 @@ sealed interface TodayEvent {
 @HiltViewModel
 class TodayViewModel @Inject constructor(
     private val repo: PresenceRepository,
+    private val settings: SettingsRepository,
+    private val recorder: SignalRecorder,
     private val clock: Clock,
     private val zone: ZoneId,
 ) : ViewModel() {
-
-    private val rules = WorkRules()
 
     private val ticker = flow {
         while (true) {
@@ -66,7 +69,8 @@ class TodayViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { repo.observeDay(it) }
 
-    val state: StateFlow<TodayUiState> = combine(ticker, dayEvents) { now, events ->
+    val state: StateFlow<TodayUiState> = combine(ticker, dayEvents, settings.settings) { now, events, appSettings ->
+        val rules = appSettings.rules()
         TodayUiState(
             now = now,
             zone = zone,
@@ -74,11 +78,13 @@ class TodayViewModel @Inject constructor(
             events = events,
             summary = DayCalculator.summarize(events, now, zone, rules),
             missedBadge = events.lastOrNull()?.takeIf { FusionEngine.missedBadgeDue(it, now, rules) },
+            hasWorkplace = appSettings.workplace != null,
         )
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
         clock.instant().let { now ->
+            val rules = WorkRules()
             TodayUiState(now, zone, rules, emptyList(), DayCalculator.summarize(emptyList(), now, zone, rules), null)
         },
     )
@@ -86,8 +92,8 @@ class TodayViewModel @Inject constructor(
     fun onEvent(event: TodayEvent) {
         viewModelScope.launch {
             when (event) {
-                is TodayEvent.TestSignal -> repo.record(Signal(event.source, event.kind, clock.instant()), rules)
-                is TodayEvent.AddManual -> repo.addManual(event.direction, event.at, event.reason, event.note)
+                is TodayEvent.TestSignal -> recorder.record(Signal(event.source, event.kind, clock.instant()))
+                is TodayEvent.AddManual -> recorder.addManual(event.direction, event.at, event.reason, event.note)
             }
         }
     }

@@ -16,13 +16,23 @@ Open the run in the **Actions** tab, scroll to **Artifacts** and download `hadir
 
 ## Status
 
-**M1 – skeleton** (this commit)
+**M2 – real detection and alerts** (this commit)
 
-- Project: Kotlin, Jetpack Compose, Hilt, Room, minSdk 26.
-- Domain engine: `FusionEngine` (signals → entries/exits: merge, badge attach, GPS drift) and `DayCalculator` (inside/outside time, lunch, remaining, day done at), with unit tests.
-- Today screen: live status with a seconds timer, progress ring, tiles, timeline, missed-badge card and the "Add a missed event" sheet.
-- Debug-only **Test signals** buttons (Enter/Exit GPS, Badge STid, Wi-Fi) to try the logic before real detection arrives in M2–M3.
-- Calendar, History and Settings are placeholders.
+- Settings tab: setup checklist (location, "all the time", notifications, exact alarms, battery), office zone from your current location or pasted coordinates / Maps link, radius 100–300 m, work rules, alert switches.
+- Office geofence (Google Play services), restored after reboot and app update.
+- Ongoing notification with a live inside/outside timer; enter/leave notifications.
+- Alerts: lunch ends in 10 min, lunch limit passed, daily target reached, missed badge. Each alarm re-checks your log before it fires, so a stale alert never shows.
+- Today shows a "Finish setup" banner until the office is set and permissions are granted.
+- Domain: `AlertPlanner` (when alerts fire) with unit tests, next to `FusionEngine` and `DayCalculator`.
+
+**M1 – skeleton**: project, domain engine, Today screen, manual events, debug **Test signals** buttons (still there; STid and Wi-Fi detection arrive in M3).
+
+### Try M2 on the phone
+
+1. Install the APK, open **Settings** and tap **Allow** on each step. For "Location all the time" choose **Allow all the time**.
+2. At the office entrance, tap **Use my current location** (or paste coordinates). Keep 150 m unless exits are missed.
+3. Walk out and back in: the notification timer switches between *Inside* and *Outside* within a minute or two (geofences are not instant).
+4. On Xiaomi/Oppo/Samsung, also allow autostart / no battery restriction for Hadir if the timer stops updating.
 
 ## Build locally (optional)
 

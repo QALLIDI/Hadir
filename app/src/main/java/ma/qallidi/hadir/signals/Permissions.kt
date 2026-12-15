@@ -1,0 +1,35 @@
+package ma.qallidi.hadir.signals
+
+import android.Manifest
+import android.app.AlarmManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.PowerManager
+import androidx.core.content.ContextCompat
+
+/** Current state of everything detection needs (DAT §6.1). Read on every resume; never cached. */
+data class SetupStatus(
+    val fineLocation: Boolean,
+    val backgroundLocation: Boolean,
+    val notifications: Boolean,
+    val exactAlarms: Boolean,
+    val batteryUnrestricted: Boolean,
+) {
+    val ready get() = fineLocation && backgroundLocation && notifications
+}
+
+object Permissions {
+    private fun granted(c: Context, p: String) = ContextCompat.checkSelfPermission(c, p) == PackageManager.PERMISSION_GRANTED
+
+    fun status(c: Context) = SetupStatus(
+        fineLocation = granted(c, Manifest.permission.ACCESS_FINE_LOCATION),
+        backgroundLocation = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            granted(c, Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+        notifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            granted(c, Manifest.permission.POST_NOTIFICATIONS),
+        exactAlarms = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
+        batteryUnrestricted = c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName),
+    )
+}
