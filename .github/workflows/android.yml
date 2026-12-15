@@ -26,8 +26,9 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # The ubuntu-latest image already ships the Android SDK (ANDROID_HOME); Gradle downloads any missing platform.
+      - name: Check Android SDK
+        run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME"
 
       # No Gradle wrapper is committed yet: this action installs this exact Gradle version.
       - name: Set up Gradle
