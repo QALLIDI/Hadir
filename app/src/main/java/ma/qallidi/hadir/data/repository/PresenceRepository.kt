@@ -1,0 +1,115 @@
+package ma.qallidi.hadir.data.repository
+
+import androidx.room.withTransaction
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import ma.qallidi.hadir.data.db.HadirDatabase
+import ma.qallidi.hadir.data.db.PresenceEventEntity
+import ma.qallidi.hadir.data.db.PresenceEventRevisionEntity
+import ma.qallidi.hadir.data.db.RawSignalEntity
+import ma.qallidi.hadir.domain.engine.FusionChange
+import ma.qallidi.hadir.domain.engine.FusionEngine
+import ma.qallidi.hadir.domain.model.Direction
+import ma.qallidi.hadir.domain.model.PresenceEvent
+import ma.qallidi.hadir.domain.model.Signal
+import ma.qallidi.hadir.domain.model.SignalSource
+import ma.qallidi.hadir.domain.model.WorkRules
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class PresenceRepository @Inject constructor(
+    private val db: HadirDatabase,
+    private val clock: Clock,
+    private val zone: ZoneId,
+) {
+    private val signals = db.rawSignalDao()
+    private val events = db.presenceEventDao()
+
+    fun dayOf(instant: Instant): LocalDate = instant.atZone(zone).toLocalDate()
+
+    fun observeDay(day: LocalDate): Flow<List<PresenceEvent>> =
+        events.observeDay(day.toString()).map { list -> list.map { it.toDomain() } }
+
+    /** Records a raw signal (always kept) and updates the day's presence events through the fusion engine. */
+    suspend fun record(signal: Signal, rules: WorkRules = WorkRules()): FusionChange = db.withTransaction {
+        val now = clock.millis()
+        signals.insert(
+            RawSignalEntity(source = signal.source.name, kind = signal.kind.name, atUtc = signal.at.toEpochMilli(), createdAt = now),
+        )
+        val day = dayOf(signal.at).toString()
+        val rows = events.getDay(day)
+        val current = rows.map { it.toDomain() }
+        val change = FusionEngine.apply(current, signal, rules)
+        when (change) {
+            is FusionChange.Added -> events.insert(change.event.toEntity(day, now))
+            is FusionChange.Merged -> {
+                val row = rows.first { it.id == change.before.id }
+                events.update(
+                    row.copy(
+                        badgeAtUtc = change.after.badgeAt?.toEpochMilli(),
+                        sources = change.after.sources.joinToString(",") { it.name },
+                        updatedAt = now,
+                    ),
+                )
+            }
+            is FusionChange.FlapCancelled -> events.delete(rows.first { it.id == change.removed.id })
+            is FusionChange.Ignored -> Unit
+        }
+        change
+    }
+
+    /** A missed event added by hand: always marked manual, with an audit revision. */
+    suspend fun addManual(direction: Direction, at: Instant, reason: String, note: String?) = db.withTransaction {
+        val now = clock.millis()
+        val entity = PresenceEventEntity(
+            day = dayOf(at).toString(),
+            direction = direction.name,
+            atUtc = at.toEpochMilli(),
+            badgeAtUtc = null,
+            sources = SignalSource.MANUAL.name,
+            isManual = true,
+            manualReason = reason,
+            note = note?.takeIf { it.isNotBlank() },
+            createdAt = now,
+            updatedAt = now,
+        )
+        val id = events.insert(entity)
+        events.insertRevision(
+            PresenceEventRevisionEntity(
+                eventId = id,
+                oldJson = null,
+                newJson = "{\"direction\":\"${direction.name}\",\"at\":${at.toEpochMilli()}}",
+                changedAt = now,
+                reason = reason,
+            ),
+        )
+    }
+}
+
+private fun PresenceEventEntity.toDomain() = PresenceEvent(
+    id = id,
+    direction = Direction.valueOf(direction),
+    at = Instant.ofEpochMilli(atUtc),
+    badgeAt = badgeAtUtc?.let(Instant::ofEpochMilli),
+    sources = sources.split(',').filter { it.isNotBlank() }.map { SignalSource.valueOf(it) }.toSet(),
+    manual = isManual,
+    reason = manualReason,
+)
+
+private fun PresenceEvent.toEntity(day: String, now: Long) = PresenceEventEntity(
+    day = day,
+    direction = direction.name,
+    atUtc = at.toEpochMilli(),
+    badgeAtUtc = badgeAt?.toEpochMilli(),
+    sources = sources.joinToString(",") { it.name },
+    isManual = manual,
+    manualReason = reason,
+    note = null,
+    createdAt = now,
+    updatedAt = now,
+)

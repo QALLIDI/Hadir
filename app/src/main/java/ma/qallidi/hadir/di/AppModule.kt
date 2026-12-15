@@ -1,0 +1,32 @@
+package ma.qallidi.hadir.di
+
+import android.content.Context
+import androidx.room.Room
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import ma.qallidi.hadir.data.db.HadirDatabase
+import java.time.Clock
+import java.time.ZoneId
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object AppModule {
+
+    @Provides
+    @Singleton
+    fun database(@ApplicationContext context: Context): HadirDatabase =
+        Room.databaseBuilder(context, HadirDatabase::class.java, "hadir.db").build()
+
+    @Provides
+    @Singleton
+    fun clock(): Clock = Clock.systemUTC()
+
+    /** Day boundaries and display (CLAUDE.md rule 2): never a hard-coded offset. */
+    @Provides
+    @Singleton
+    fun zone(): ZoneId = ZoneId.of("Africa/Casablanca")
+}

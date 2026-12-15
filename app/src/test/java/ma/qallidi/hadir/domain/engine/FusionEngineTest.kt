@@ -1,0 +1,82 @@
+package ma.qallidi.hadir.domain.engine
+
+import ma.qallidi.hadir.domain.model.Direction
+import ma.qallidi.hadir.domain.model.PresenceEvent
+import ma.qallidi.hadir.domain.model.Signal
+import ma.qallidi.hadir.domain.model.SignalKind
+import ma.qallidi.hadir.domain.model.SignalSource
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+class FusionEngineTest {
+    private val zone = ZoneId.of("Africa/Casablanca")
+    private fun at(hhmm: String): Instant =
+        LocalDate.of(2026, 12, 14).atTime(LocalTime.parse(hhmm)).atZone(zone).toInstant()
+
+    /** Replays signals the way the repository does. */
+    private fun replay(vararg signals: Signal): List<PresenceEvent> {
+        val events = mutableListOf<PresenceEvent>()
+        for (s in signals) {
+            when (val c = FusionEngine.apply(events, s)) {
+                is FusionChange.Added -> events += c.event
+                is FusionChange.Merged -> events[events.indexOf(c.before)] = c.after
+                is FusionChange.FlapCancelled -> events.remove(c.removed)
+                is FusionChange.Ignored -> Unit
+            }
+        }
+        return events
+    }
+
+    private fun gpsIn(t: String) = Signal(SignalSource.GEOFENCE, SignalKind.ENTER, at(t))
+    private fun gpsOut(t: String) = Signal(SignalSource.GEOFENCE, SignalKind.EXIT, at(t))
+    private fun badge(t: String) = Signal(SignalSource.STID, SignalKind.BADGE, at(t))
+    private fun wifiIn(t: String) = Signal(SignalSource.WIFI, SignalKind.ENTER, at(t))
+
+    @Test fun `badge after geofence entry is attached to it`() {
+        val e = replay(gpsIn("08:45"), badge("08:46"))
+        assertEquals(1, e.size)
+        assertEquals(at("08:46"), e[0].badgeAt)
+        assertEquals(setOf(SignalSource.GEOFENCE, SignalSource.STID), e[0].sources)
+    }
+
+    @Test fun `badge before geofence exit becomes the exit`() {
+        val e = replay(gpsIn("08:45"), badge("08:46"), badge("12:35"), gpsOut("12:36"))
+        assertEquals(listOf(Direction.IN, Direction.OUT), e.map { it.direction })
+        assertEquals(at("12:35"), e[1].at)
+        assertEquals(at("12:35"), e[1].badgeAt)
+        assertTrue(SignalSource.GEOFENCE in e[1].sources)
+    }
+
+    @Test fun `wifi confirms the same entry`() {
+        val e = replay(gpsIn("08:45"), wifiIn("08:47"))
+        assertEquals(1, e.size)
+        assertEquals(setOf(SignalSource.GEOFENCE, SignalSource.WIFI), e[0].sources)
+    }
+
+    @Test fun `short gps exit is cancelled as drift`() {
+        val e = replay(gpsIn("08:45"), badge("08:46"), gpsOut("10:15"), gpsIn("10:16"))
+        assertEquals(listOf(Direction.IN), e.map { it.direction })
+    }
+
+    @Test fun `exit longer than the flap threshold is kept`() {
+        val e = replay(gpsIn("08:45"), gpsOut("10:15"), gpsIn("10:20"))
+        assertEquals(listOf(Direction.IN, Direction.OUT, Direction.IN), e.map { it.direction })
+    }
+
+    @Test fun `exit before any entry is ignored`() {
+        assertTrue(replay(gpsOut("08:00")).isEmpty())
+    }
+
+    @Test fun `missed badge is due after the delay only`() {
+        val exit = replay(gpsIn("08:45"), badge("08:46"), gpsOut("12:36")).last()
+        assertFalse(FusionEngine.missedBadgeDue(exit, at("12:37")))
+        assertTrue(FusionEngine.missedBadgeDue(exit, at("12:38")))
+        assertFalse(FusionEngine.missedBadgeDue(exit.copy(badgeAt = at("12:36")), at("13:00")))
+    }
+}
