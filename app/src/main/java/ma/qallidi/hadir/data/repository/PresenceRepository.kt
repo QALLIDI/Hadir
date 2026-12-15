@@ -38,10 +38,16 @@ class PresenceRepository @Inject constructor(
     suspend fun eventsOn(day: LocalDate): List<PresenceEvent> = events.getDay(day.toString()).map { it.toDomain() }
 
     /** Records a raw signal (always kept) and updates the day's presence events through the fusion engine. */
-    suspend fun record(signal: Signal, rules: WorkRules = WorkRules()): FusionChange = db.withTransaction {
+    suspend fun record(signal: Signal, rules: WorkRules = WorkRules(), payloadJson: String? = null): FusionChange = db.withTransaction {
         val now = clock.millis()
         signals.insert(
-            RawSignalEntity(source = signal.source.name, kind = signal.kind.name, atUtc = signal.at.toEpochMilli(), createdAt = now),
+            RawSignalEntity(
+                source = signal.source.name,
+                kind = signal.kind.name,
+                atUtc = signal.at.toEpochMilli(),
+                payloadJson = payloadJson,
+                createdAt = now,
+            ),
         )
         val day = dayOf(signal.at).toString()
         val rows = events.getDay(day)
@@ -63,6 +69,19 @@ class PresenceRepository @Inject constructor(
             is FusionChange.Ignored -> Unit
         }
         change
+    }
+
+    /** Keeps a signal as evidence only, without changing presence (e.g. office Wi-Fi lost, which is too noisy to mean an exit). */
+    suspend fun recordEvidence(signal: Signal, payloadJson: String? = null) {
+        signals.insert(
+            RawSignalEntity(
+                source = signal.source.name,
+                kind = signal.kind.name,
+                atUtc = signal.at.toEpochMilli(),
+                payloadJson = payloadJson,
+                createdAt = clock.millis(),
+            ),
+        )
     }
 
     /** A missed event added by hand: always marked manual, with an audit revision. */

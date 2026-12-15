@@ -10,6 +10,8 @@ import ma.qallidi.hadir.alerts.AlertCoordinator
 import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.signals.SignalRecorder
 import ma.qallidi.hadir.signals.geofence.GeofenceRegistrar
+import ma.qallidi.hadir.signals.stid.StidProcessor
+import ma.qallidi.hadir.signals.wifi.WifiMonitor
 import java.time.Clock
 
 /** Dependencies for broadcast receivers, which Android creates itself. */
@@ -20,6 +22,8 @@ interface ReceiverEntryPoint {
     fun alerts(): AlertCoordinator
     fun registrar(): GeofenceRegistrar
     fun settings(): SettingsRepository
+    fun stid(): StidProcessor
+    fun wifi(): WifiMonitor
     fun clock(): Clock
 
     @ApplicationScope

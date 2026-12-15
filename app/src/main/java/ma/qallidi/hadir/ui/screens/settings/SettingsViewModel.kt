@@ -20,6 +20,10 @@ import ma.qallidi.hadir.alerts.AlertCoordinator
 import ma.qallidi.hadir.data.prefs.AlertToggle
 import ma.qallidi.hadir.data.prefs.AppSettings
 import ma.qallidi.hadir.data.prefs.SettingsRepository
+import ma.qallidi.hadir.data.prefs.StidLog
+import ma.qallidi.hadir.data.prefs.StidLogEntry
+import ma.qallidi.hadir.signals.wifi.WifiMonitor
+import ma.qallidi.hadir.signals.wifi.WifiReader
 import ma.qallidi.hadir.signals.Permissions
 import ma.qallidi.hadir.signals.SetupStatus
 import ma.qallidi.hadir.signals.geofence.GeofenceRegistrar
@@ -33,7 +37,13 @@ data class SettingsUiState(
     val fenceActive: Boolean?,
     val busy: Boolean,
     val message: String?,
+    val currentSsid: String? = null,
+    val stidInstalled: Boolean = false,
+    val stidRecent: List<StidLogEntry> = emptyList(),
 )
+
+/** What the phone reports right now; re-read on every resume. */
+private data class DeviceInfo(val setup: SetupStatus, val currentSsid: String?, val stidInstalled: Boolean)
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -41,25 +51,74 @@ class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val registrar: GeofenceRegistrar,
     private val alerts: AlertCoordinator,
+    private val stidLog: StidLog,
+    private val wifi: WifiMonitor,
 ) : ViewModel() {
 
-    private val setup = MutableStateFlow(Permissions.status(context))
+    private val device = MutableStateFlow(DeviceInfo(Permissions.status(context), null, false))
     private val fence = MutableStateFlow<Boolean?>(null)
     private val busy = MutableStateFlow(false)
     private val message = MutableStateFlow<String?>(null)
 
-    val state: StateFlow<SettingsUiState> = combine(settings.settings, setup, fence, busy, message) { s, st, f, b, m ->
-        SettingsUiState(s, st, f, b, m)
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5_000),
-        SettingsUiState(AppSettings(), setup.value, null, false, null),
-    )
+    val state: StateFlow<SettingsUiState> = combine(
+        combine(settings.settings, device, fence, busy, message) { s, d, f, b, m ->
+            SettingsUiState(s, d.setup, f, b, m, d.currentSsid, d.stidInstalled)
+        },
+        stidLog.recent,
+    ) { st, recent -> st.copy(stidRecent = recent) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            SettingsUiState(AppSettings(), device.value.setup, null, false, null),
+        )
 
     /** Permissions can change in system settings at any time, so re-read them on every resume. */
     fun onResume() {
-        setup.value = Permissions.status(context)
+        viewModelScope.launch {
+            device.value = DeviceInfo(
+                setup = Permissions.status(context),
+                currentSsid = WifiReader.currentSsid(context),
+                stidInstalled = isInstalled(settings.current().stidRules().packageName),
+            )
+        }
         applyDetection()
+    }
+
+    fun setStid(
+        enabled: Boolean? = null,
+        packageName: String? = null,
+        keywordMode: Boolean? = null,
+        success: String? = null,
+        failure: String? = null,
+        ignoreOngoing: Boolean? = null,
+    ) = viewModelScope.launch {
+        settings.setStid(enabled, packageName, keywordMode, success, failure, ignoreOngoing)
+        if (packageName != null) onResume()
+    }
+
+    fun clearStidLog() = viewModelScope.launch { stidLog.clear() }
+
+    fun setWifiEnabled(on: Boolean) = viewModelScope.launch { settings.setWifiEnabled(on) }
+
+    fun addCurrentWifi() = viewModelScope.launch {
+        val ssid = WifiReader.currentSsid(context)
+        if (ssid == null) {
+            message.value = "Connect to the office Wi-Fi first. Hadir also needs the location permission to read its name."
+            return@launch
+        }
+        settings.addOfficeSsid(ssid)
+        message.value = "\u201C$ssid\u201D added as an office network."
+        wifi.start()
+        wifi.checkNow()
+    }
+
+    fun removeWifi(ssid: String) = viewModelScope.launch { settings.removeOfficeSsid(ssid) }
+
+    private fun isInstalled(pkg: String): Boolean = try {
+        context.packageManager.getPackageInfo(pkg, 0)
+        true
+    } catch (e: Exception) {
+        false
     }
 
     @SuppressLint("MissingPermission")

@@ -56,8 +56,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ma.qallidi.hadir.data.prefs.AlertToggle
+import ma.qallidi.hadir.domain.engine.StidVerdict
 import ma.qallidi.hadir.ui.theme.Hadir
 import ma.qallidi.hadir.ui.theme.NumberStyle
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -131,6 +134,9 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel) {
                         context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg))
                     }
                 }
+                Step("Read STid notifications", "So Hadir sees when you badge. If Android says \u201CRestricted setting\u201D: App info › ⋮ › Allow restricted settings, then try again.", st.notificationAccess, optional = true) {
+                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
                 Step("No battery limits", "Stops Android from pausing detection", st.batteryUnrestricted, optional = true) {
                     context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
                 }
@@ -141,7 +147,13 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel) {
         Section("Workplace", "Stand at the office entrance and use your current location")
         WorkplaceCard(state, vm)
 
-        // 3. Rules
+        // 3. Badge and Wi-Fi
+        Section("Badge (STid)", "A badge confirms your entries and exits")
+        StidCard(state, vm)
+        Section("Office Wi-Fi", "Connecting to it confirms you're inside")
+        WifiCard(state, vm)
+
+        // 4. Rules
         Section("Work rules", "Used for remaining time and alerts")
         Card {
             Column(Modifier.padding(vertical = 6.dp)) {
@@ -152,7 +164,7 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel) {
             }
         }
 
-        // 4. Alerts
+        // 5. Alerts
         Section("Alerts", null)
         Card {
             Column(Modifier.padding(vertical = 6.dp)) {
@@ -237,6 +249,130 @@ private fun WorkplaceCard(state: SettingsUiState, vm: SettingsViewModel) {
                 )
                 Text("150 m suits most buildings. Go bigger if exits are missed, smaller if the café next door counts as inside.", fontSize = 12.sp, color = c.muted)
             }
+        }
+    }
+}
+
+@Composable
+private fun StidCard(state: SettingsUiState, vm: SettingsViewModel) {
+    val c = Hadir.colors
+    val s = state.settings
+    var success by remember(s.stidSuccessKeywords) { mutableStateOf(s.stidSuccessKeywords) }
+    var failure by remember(s.stidFailureKeywords) { mutableStateOf(s.stidFailureKeywords) }
+    var pkg by remember(s.stidPackage) { mutableStateOf(s.stidPackage) }
+    val hm = remember { DateTimeFormatter.ofPattern("dd/MM HH:mm:ss").withZone(ZoneId.of("Africa/Casablanca")) }
+
+    Card {
+        Column(Modifier.padding(vertical = 6.dp)) {
+            Toggle("Detect STid badges", s.stidEnabled) { vm.setStid(enabled = it) }
+            Text(
+                when {
+                    !state.setup.notificationAccess -> "Turn on \u201CRead STid notifications\u201D in Setup above."
+                    !state.stidInstalled -> "STid app not found with this package name."
+                    else -> "Listening to STid Mobile ID."
+                },
+                fontSize = 12.sp,
+                color = if (state.setup.notificationAccess && state.stidInstalled) c.muted else c.outsideText,
+                modifier = Modifier.padding(horizontal = 14.dp),
+            )
+            Toggle("Only count notifications with these words", s.stidKeywordMode) { vm.setStid(keywordMode = it) }
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (s.stidKeywordMode) {
+                    KeywordField("Badge words (comma separated)", success, { success = it }) { vm.setStid(success = success) }
+                }
+                KeywordField("Failure words (never a badge)", failure, { failure = it }) { vm.setStid(failure = failure) }
+                KeywordField("STid package", pkg, { pkg = it }) { vm.setStid(packageName = pkg) }
+            }
+            Toggle("Ignore permanent STid notifications", s.stidIgnoreOngoing) { vm.setStid(ignoreOngoing = it) }
+
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Recent STid notifications", fontWeight = FontWeight.SemiBold, color = c.ink, modifier = Modifier.weight(1f))
+                if (state.stidRecent.isNotEmpty()) TextButton(onClick = { vm.clearStidLog() }) { Text("Clear") }
+            }
+            if (state.stidRecent.isEmpty()) {
+                Text(
+                    "None yet. Badge once, then come back here: you'll see exactly what STid showed and how Hadir read it.",
+                    fontSize = 12.sp,
+                    color = c.muted,
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+                )
+            }
+            state.stidRecent.forEach { e ->
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(hm.format(e.notice.at), style = NumberStyle, fontSize = 12.sp, color = c.muted, modifier = Modifier.weight(1f))
+                        Text(
+                            e.verdict.label() + if (e.notice.ongoing) " · permanent" else "",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (e.verdict.isBadge) c.insideText else c.outsideText,
+                        )
+                    }
+                    Text(e.notice.title.ifBlank { "(no title)" }, fontSize = 13.sp, color = c.ink)
+                    if (e.notice.text.isNotBlank()) Text(e.notice.text, fontSize = 12.sp, color = c.muted)
+                }
+            }
+        }
+    }
+}
+
+private fun StidVerdict.label() = when (this) {
+    StidVerdict.BADGE -> "Badge"
+    StidVerdict.FAILED -> "Failed badge"
+    StidVerdict.OTHER_APP -> "Other app"
+    StidVerdict.ONGOING_IGNORED -> "Ignored"
+    StidVerdict.DUPLICATE -> "Duplicate"
+    StidVerdict.NO_MATCH -> "No badge word"
+}
+
+@Composable
+private fun KeywordField(label: String, value: String, onChange: (String) -> Unit, onSave: () -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+        trailingIcon = { TextButton(onClick = onSave) { Text("Save") } },
+    )
+}
+
+@Composable
+private fun WifiCard(state: SettingsUiState, vm: SettingsViewModel) {
+    val c = Hadir.colors
+    val s = state.settings
+    Card {
+        Column(Modifier.padding(vertical = 6.dp)) {
+            Toggle("Use office Wi-Fi", s.wifiEnabled) { vm.setWifiEnabled(it) }
+            s.officeSsids.sorted().forEach { ssid ->
+                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(ssid, color = c.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    if (ssid == state.currentSsid) Text("connected  ", fontSize = 12.sp, color = c.insideText)
+                    TextButton(onClick = { vm.removeWifi(ssid) }) { Text("Remove") }
+                }
+            }
+            val current = state.currentSsid
+            OutlinedButton(
+                onClick = { vm.addCurrentWifi() },
+                enabled = current != null && current !in s.officeSsids,
+                shape = CircleShape,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth(),
+            ) {
+                Text(
+                    when {
+                        current == null -> "Connect to the office Wi-Fi to add it"
+                        current in s.officeSsids -> "\u201C$current\u201D is an office network"
+                        else -> "Add \u201C$current\u201D"
+                    },
+                    color = c.ink,
+                )
+            }
+            Text(
+                "Leaving Wi-Fi is kept as evidence only: phones drop Wi-Fi inside buildings, so GPS and your badge decide exits.",
+                fontSize = 12.sp,
+                color = c.muted,
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+            )
         }
     }
 }

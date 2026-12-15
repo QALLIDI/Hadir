@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
 /** Current state of everything detection needs (DAT §6.1). Read on every resume; never cached. */
@@ -15,6 +16,8 @@ data class SetupStatus(
     val notifications: Boolean,
     val exactAlarms: Boolean,
     val batteryUnrestricted: Boolean,
+    /** Notification access for reading STid (optional: GPS works without it). */
+    val notificationAccess: Boolean = false,
 ) {
     val ready get() = fineLocation && backgroundLocation && notifications
 }
@@ -31,5 +34,6 @@ object Permissions {
         exactAlarms = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
         batteryUnrestricted = c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName),
+        notificationAccess = c.packageName in NotificationManagerCompat.getEnabledListenerPackages(c),
     )
 }

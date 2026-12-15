@@ -6,11 +6,16 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import ma.qallidi.hadir.domain.engine.StidMatcher
+import ma.qallidi.hadir.domain.engine.StidMode
+import ma.qallidi.hadir.domain.engine.StidRules
 import ma.qallidi.hadir.domain.model.WorkRules
 import java.time.Duration
 import javax.inject.Inject
@@ -30,7 +35,24 @@ data class AppSettings(
     val alertLunch: Boolean = true,
     val alertTarget: Boolean = true,
     val alertMissedBadge: Boolean = true,
+    val stidEnabled: Boolean = true,
+    val stidPackage: String = StidRules.DEFAULT_PACKAGE,
+    val stidKeywordMode: Boolean = false,
+    val stidSuccessKeywords: String = "",
+    val stidFailureKeywords: String = StidRules.DEFAULT_FAILURE.joinToString(", "),
+    val stidIgnoreOngoing: Boolean = false,
+    val wifiEnabled: Boolean = true,
+    /** Office network names (SSID, without quotes). */
+    val officeSsids: Set<String> = emptySet(),
 ) {
+    fun stidRules() = StidRules(
+        packageName = stidPackage.trim().ifEmpty { StidRules.DEFAULT_PACKAGE },
+        mode = if (stidKeywordMode) StidMode.KEYWORDS else StidMode.ANY,
+        successKeywords = StidMatcher.parseKeywords(stidSuccessKeywords),
+        failureKeywords = StidMatcher.parseKeywords(stidFailureKeywords),
+        ignoreOngoing = stidIgnoreOngoing,
+    )
+
     fun rules() = WorkRules(
         dailyTarget = Duration.ofMinutes(targetMinutes.toLong()),
         lunchLimit = Duration.ofMinutes(lunchLimitMinutes.toLong()),
@@ -56,6 +78,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val aLunch = booleanPreferencesKey("alert_lunch")
         val aTarget = booleanPreferencesKey("alert_target")
         val aMissed = booleanPreferencesKey("alert_missed_badge")
+        val stidOn = booleanPreferencesKey("stid_enabled")
+        val stidPkg = stringPreferencesKey("stid_package")
+        val stidKw = booleanPreferencesKey("stid_keyword_mode")
+        val stidOk = stringPreferencesKey("stid_success_keywords")
+        val stidFail = stringPreferencesKey("stid_failure_keywords")
+        val stidOngoing = booleanPreferencesKey("stid_ignore_ongoing")
+        val wifiOn = booleanPreferencesKey("wifi_enabled")
+        val ssids = stringSetPreferencesKey("office_ssids")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { it.toSettings() }
@@ -93,6 +123,36 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         context.settingsStore.edit { it[key] = on }
     }
 
+    suspend fun setStid(
+        enabled: Boolean? = null,
+        packageName: String? = null,
+        keywordMode: Boolean? = null,
+        success: String? = null,
+        failure: String? = null,
+        ignoreOngoing: Boolean? = null,
+    ) {
+        context.settingsStore.edit { p ->
+            enabled?.let { p[K.stidOn] = it }
+            packageName?.let { p[K.stidPkg] = it.trim() }
+            keywordMode?.let { p[K.stidKw] = it }
+            success?.let { p[K.stidOk] = it }
+            failure?.let { p[K.stidFail] = it }
+            ignoreOngoing?.let { p[K.stidOngoing] = it }
+        }
+    }
+
+    suspend fun setWifiEnabled(on: Boolean) {
+        context.settingsStore.edit { it[K.wifiOn] = on }
+    }
+
+    suspend fun addOfficeSsid(ssid: String) {
+        context.settingsStore.edit { it[K.ssids] = (it[K.ssids] ?: emptySet()) + ssid }
+    }
+
+    suspend fun removeOfficeSsid(ssid: String) {
+        context.settingsStore.edit { it[K.ssids] = (it[K.ssids] ?: emptySet()) - ssid }
+    }
+
     private fun Preferences.toSettings(): AppSettings {
         val d = AppSettings()
         val lat = this[K.lat]
@@ -107,6 +167,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             alertLunch = this[K.aLunch] ?: true,
             alertTarget = this[K.aTarget] ?: true,
             alertMissedBadge = this[K.aMissed] ?: true,
+            stidEnabled = this[K.stidOn] ?: true,
+            stidPackage = this[K.stidPkg] ?: d.stidPackage,
+            stidKeywordMode = this[K.stidKw] ?: false,
+            stidSuccessKeywords = this[K.stidOk] ?: "",
+            stidFailureKeywords = this[K.stidFail] ?: d.stidFailureKeywords,
+            stidIgnoreOngoing = this[K.stidOngoing] ?: false,
+            wifiEnabled = this[K.wifiOn] ?: true,
+            officeSsids = this[K.ssids] ?: emptySet(),
         )
     }
 }

@@ -17,11 +17,13 @@ class SignalRecorder @Inject constructor(
     private val settings: SettingsRepository,
     private val alerts: AlertCoordinator,
 ) {
-    suspend fun record(signal: Signal): FusionChange {
-        val change = repo.record(signal, settings.current().rules())
+    suspend fun record(signal: Signal, payloadJson: String? = null): FusionChange {
+        val change = repo.record(signal, settings.current().rules(), payloadJson)
         alerts.refresh(change)
         return change
     }
+
+    suspend fun evidence(signal: Signal, payloadJson: String? = null) = repo.recordEvidence(signal, payloadJson)
 
     suspend fun addManual(direction: Direction, at: Instant, reason: String, note: String?) {
         repo.addManual(direction, at, reason, note)

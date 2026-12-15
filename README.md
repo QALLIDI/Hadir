@@ -7,6 +7,15 @@ Personal Android app that tracks time inside and outside the office building, de
 
 ## Get the APK
 
+**Easiest:** open [Releases](https://github.com/QALLIDI/Hadir/releases) on your phone.
+
+- **latest** (pre-release) is rebuilt on every push to `main`.
+- Tags like `v0.3.0` make a normal release: `git tag v0.3.0 && git push origin v0.3.0`.
+
+Every APK is signed with the same Hadir key (GitHub secrets `HADIR_KEYSTORE_BASE64`, `HADIR_KEYSTORE_PASSWORD`, `HADIR_KEY_ALIAS`, `HADIR_KEY_PASSWORD`), so a new version installs over the old one and keeps your data.
+
+### From the Actions tab
+
 Every push to `main` runs **GitHub Actions → Android APK**:
 
 1. Unit tests of the domain engine (`testDebugUnitTest`).
@@ -16,7 +25,13 @@ Open the run in the **Actions** tab, scroll to **Artifacts** and download `hadir
 
 ## Status
 
-**M2 – real detection and alerts** (this commit)
+**M3 – badge and Wi-Fi** (this commit)
+
+- STid: reads only STid Mobile ID's notifications (observe-only). Every one is classified (badge, failed, duplicate…) and shown in Settings › Badge › Recent STid notifications, so the rules can be tuned to STid's real wording. Badges confirm the current entry/exit, or mark one by themselves.
+- Office Wi-Fi: add the network from Settings; connecting to it records an entry (merged with GPS). Losing it is kept as evidence only.
+- Releases on GitHub with a stable signing key.
+
+**M2 – real detection and alerts**
 
 - Settings tab: setup checklist (location, "all the time", notifications, exact alarms, battery), office zone from your current location or pasted coordinates / Maps link, radius 100–300 m, work rules, alert switches.
 - Office geofence (Google Play services), restored after reboot and app update.

@@ -15,15 +15,32 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
-        versionName = "0.1.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
+        // CI sets HADIR_VERSION: the tag for releases (v0.3.0 -> 0.3.0), "0.<run>-dev" for main builds.
+        versionName = System.getenv("HADIR_VERSION") ?: "0.0-local"
+    }
+
+    // One stable key for every CI build, so a new APK installs over the old one and keeps your data.
+    // CI decodes the HADIR_KEYSTORE_BASE64 secret to this path; without it Gradle's random debug key is used.
+    val keystorePath: String? = System.getenv("HADIR_KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null) {
+            create("hadir") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("HADIR_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("HADIR_KEY_ALIAS")
+                keyPassword = System.getenv("HADIR_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("hadir")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key until a release keystore is added to GitHub secrets (see README).
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (keystorePath != null) "hadir" else "debug")
         }
     }
     compileOptions {
