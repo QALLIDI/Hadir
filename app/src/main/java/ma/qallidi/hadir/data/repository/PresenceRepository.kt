@@ -90,6 +90,28 @@ class PresenceRepository @Inject constructor(
         )
     }
 
+    /**
+     * "I badged" from the missed-badge notification: marks today's last un-badged event as badged at its own
+     * time, adds MANUAL to its sources and writes an audit revision (it's my word, not STid's).
+     */
+    suspend fun confirmBadge(day: LocalDate): Boolean = db.withTransaction {
+        val row = events.getDay(day.toString()).lastOrNull()?.takeIf { it.badgeAtUtc == null } ?: return@withTransaction false
+        val now = clock.millis()
+        val sources = (row.sources.split(',').filter { it.isNotBlank() } + SignalSource.MANUAL.name).distinct().joinToString(",")
+        val updated = row.copy(badgeAtUtc = row.atUtc, sources = sources, updatedAt = now)
+        events.update(updated)
+        events.insertRevision(
+            PresenceEventRevisionEntity(
+                eventId = row.id,
+                oldJson = "{\"badgeAtUtc\":null,\"sources\":\"${row.sources}\"}",
+                newJson = "{\"badgeAtUtc\":${row.atUtc},\"sources\":\"$sources\"}",
+                changedAt = now,
+                reason = "Badge confirmed by me from the notification",
+            ),
+        )
+        true
+    }
+
     /** A missed event added by hand: always marked manual, with an audit revision. */
     suspend fun addManual(direction: Direction, at: Instant, reason: String, note: String?) = db.withTransaction {
         val now = clock.millis()

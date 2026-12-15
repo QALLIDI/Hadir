@@ -8,6 +8,8 @@
     <!-- Office Wi-Fi (reading its name also needs the location permission above) -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Weather for the animated sky (Open-Meteo, location rounded to ~1 km) -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Alerts -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -60,6 +62,57 @@
         <receiver
             android:name=".alerts.AlarmReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".alerts.NotificationActionReceiver"
+            android:exported="false" />
+
+        <!-- Quick-settings tile -->
+        <service
+            android:name=".tile.HadirTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_hadir"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Home-screen widgets -->
+        <receiver
+            android:name=".widget.StatusWidgetReceiver"
+            android:exported="true"
+            android:label="Hadir · Today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_status_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.TimeLeftWidgetReceiver"
+            android:exported="true"
+            android:label="Hadir · Time left">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_timeleft_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.BalanceWidgetReceiver"
+            android:exported="true"
+            android:label="Hadir · Balance">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_balance_info" />
+        </receiver>
 
         <!-- Shares exported reports (cache/exports only). -->
         <provider

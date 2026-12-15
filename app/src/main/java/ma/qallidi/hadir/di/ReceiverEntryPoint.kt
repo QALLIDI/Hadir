@@ -8,6 +8,10 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import ma.qallidi.hadir.alerts.AlertCoordinator
 import ma.qallidi.hadir.data.prefs.SettingsRepository
+import ma.qallidi.hadir.data.repository.CalendarRepository
+import ma.qallidi.hadir.data.repository.HistoryRepository
+import ma.qallidi.hadir.data.repository.PresenceRepository
+import java.time.ZoneId
 import ma.qallidi.hadir.signals.SignalRecorder
 import ma.qallidi.hadir.signals.geofence.GeofenceRegistrar
 import ma.qallidi.hadir.signals.stid.StidProcessor
@@ -24,6 +28,10 @@ interface ReceiverEntryPoint {
     fun settings(): SettingsRepository
     fun stid(): StidProcessor
     fun wifi(): WifiMonitor
+    fun presence(): PresenceRepository
+    fun calendar(): CalendarRepository
+    fun history(): HistoryRepository
+    fun zone(): ZoneId
     fun clock(): Clock
 
     @ApplicationScope

@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Hadir</string>
+    <string name="widget_status_desc">Inside or outside, time worked, lunch and when your day is done</string>
+    <string name="widget_timeleft_desc">Time left today</string>
+    <string name="widget_balance_desc">This month\'s balance</string>
+    <string name="tile_label">Hadir</string>
 </resources>

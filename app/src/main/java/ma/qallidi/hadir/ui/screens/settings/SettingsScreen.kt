@@ -56,6 +56,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ma.qallidi.hadir.data.prefs.AlertToggle
+import ma.qallidi.hadir.data.prefs.ThemeMode
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.graphics.asImageBitmap
 import ma.qallidi.hadir.domain.engine.StidVerdict
 import ma.qallidi.hadir.ui.theme.Hadir
 import ma.qallidi.hadir.ui.theme.NumberStyle
@@ -106,6 +111,10 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel) {
                 }
             }
         }
+
+        // 0. Profile and appearance
+        Section("Appearance", null)
+        AppearanceCard(state, vm)
 
         // 1. Setup checklist
         Section("Setup", if (st.ready && s.workplace != null) "Detection is ready" else "Finish these so Hadir works in the background")
@@ -249,6 +258,77 @@ private fun WorkplaceCard(state: SettingsUiState, vm: SettingsViewModel) {
                 )
                 Text("150 m suits most buildings. Go bigger if exits are missed, smaller if the café next door counts as inside.", fontSize = 12.sp, color = c.muted)
             }
+        }
+    }
+}
+
+@Composable
+private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
+    val c = Hadir.colors
+    val s = state.settings
+    val photo by vm.photo.collectAsStateWithLifecycle()
+    val weather by vm.weatherNow.collectAsStateWithLifecycle(initialValue = null)
+    var name by remember(s.exportName) { mutableStateOf(s.exportName) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { vm.setPhoto(it) } }
+
+    Card {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(56.dp).clip(CircleShape).background(c.track),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val p = photo
+                    if (p != null) {
+                        androidx.compose.foundation.Image(
+                            p.asImageBitmap(), null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Icon(Icons.Filled.Person, null, tint = c.muted)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Profile photo", color = c.ink, fontWeight = FontWeight.Medium)
+                    Text("Stays on this phone", fontSize = 12.sp, color = c.muted)
+                }
+                TextButton(onClick = {
+                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }) { Text(if (photo == null) "Choose" else "Change") }
+                if (photo != null) TextButton(onClick = { vm.clearPhoto() }) { Text("Remove", color = c.muted) }
+            }
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Your name (initials and reports)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                trailingIcon = { TextButton(onClick = { vm.setExportName(name) }, enabled = name != s.exportName) { Text("Save") } },
+            )
+            Text("Theme", color = c.ink, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+            Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeMode.entries.forEach { m ->
+                    FilterChip(
+                        selected = s.theme == m,
+                        onClick = { vm.setTheme(m) },
+                        label = { Text(when (m) { ThemeMode.SYSTEM -> "System"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" }) },
+                    )
+                }
+            }
+            Toggle("Live weather sky", s.weatherSky) { vm.setWeatherSky(it) }
+            Text(
+                when {
+                    !s.weatherSky -> "Plain background."
+                    s.workplace == null -> "Set your office below to get its weather."
+                    weather != null -> "Now at the office: ${weather?.weather?.name?.lowercase()}" +
+                        (weather?.temperatureC?.let { ", $it°" } ?: "") + ". From Open-Meteo, location rounded to ~1 km."
+                    else -> "Weather from Open-Meteo, location rounded to ~1 km."
+                },
+                fontSize = 12.sp, color = c.muted,
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+            )
         }
     }
 }

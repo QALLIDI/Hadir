@@ -25,6 +25,13 @@ Open the run in the **Actions** tab, scroll to **Artifacts** and download `hadir
 
 ## Status
 
+**M6 – final design and widgets** (this commit)
+
+- Design: live weather sky behind every screen (sunny, cloudy, rain, storm, fog; night version in dark mode) from the office's weather; Urbanist + Inter fonts; profile photo and initials; theme switch (System / Light / Dark) in Settings › Appearance.
+- Widgets: Today (status, worked/target, lunch, done at), Time left, Month balance.
+- Quick-settings tile: shows inside/outside, tap to add a missed event.
+- Notification buttons: "I badged" (marks the badge, logged as a manual confirmation) and "Fix it".
+
 **M4 – history and calendar · M5 – evidence** (this commit)
 
 - History: week/month bars against the target, totals, balance, average arrival and lunch, day list.

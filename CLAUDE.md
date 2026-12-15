@@ -6,7 +6,7 @@ Personal Android app that tracks my time inside / outside the office building, d
 
 ## Stack
 
-Kotlin · Jetpack Compose (Material 3, custom theme) · MVVM + ui/domain/data layers · Hilt · Coroutines/Flow · Room · DataStore · Play Services Geofencing · NotificationListenerService · AlarmManager (exact) + WorkManager · Glance widgets · TileService · BiometricPrompt · Tink · Google Drive REST (`appDataFolder`).
+Kotlin · Jetpack Compose (Material 3, custom theme) · MVVM + ui/domain/data layers · Hilt · Coroutines/Flow · Room · DataStore · Play Services Geofencing · NotificationListenerService · AlarmManager (exact) + WorkManager · Glance widgets · TileService · Open-Meteo (weather sky) · BiometricPrompt · Tink · Google Drive REST (`appDataFolder`).
 minSdk 26, compile/target = latest stable. Gradle Kotlin DSL + `gradle/libs.versions.toml`.
 Package: `ma.qallidi.hadir`.
 

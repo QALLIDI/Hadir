@@ -45,7 +45,9 @@ import ma.qallidi.hadir.ui.screens.export.ExportRoute
 import ma.qallidi.hadir.ui.screens.history.HistoryRoute
 import ma.qallidi.hadir.ui.screens.settings.SettingsRoute
 import ma.qallidi.hadir.ui.screens.today.TodayRoute
+import ma.qallidi.hadir.domain.model.Weather
 import ma.qallidi.hadir.ui.theme.Hadir
+import ma.qallidi.hadir.ui.theme.WeatherSky
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
@@ -57,19 +59,30 @@ private val tabs = listOf(
 )
 
 @Composable
-fun HadirNavHost() {
+fun HadirNavHost(sky: Weather?, dark: Boolean, quickFix: Boolean, onQuickFixHandled: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
+    androidx.compose.runtime.LaunchedEffect(quickFix) {
+        if (quickFix && nav.currentDestination?.route != "today") {
+            runCatching {
+                nav.navigate("today") {
+                    popUpTo(nav.graph.findStartDestination().id)
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
     val current = when (val r = entry?.destination?.route ?: "today") {
         "export", "compare" -> "history"
         else -> r
     }
 
     Box(Modifier.fillMaxSize().background(Hadir.colors.sky)) {
+        if (sky != null) WeatherSky(sky, dark)
         Column(Modifier.fillMaxSize()) {
             NavHost(nav, startDestination = "today", modifier = Modifier.weight(1f)) {
                 composable("today") {
-                    TodayRoute(onOpenSettings = {
+                    TodayRoute(quickFix = quickFix, onQuickFixHandled = onQuickFixHandled, onOpenSettings = {
                         nav.navigate("settings") {
                             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                             launchSingleTop = true

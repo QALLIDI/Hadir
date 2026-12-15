@@ -73,7 +73,9 @@ class Notifier @Inject constructor(
     fun move(entered: Boolean, at: Instant, badged: Boolean) {
         val title = if (entered) "You entered the office · ${time(at)}" else "You left the office · ${time(at)}"
         val text = if (badged) "Badge detected" else "Waiting for your badge…"
-        post(ID_MOVE, base(CH_MOVES, title, text).setAutoCancel(true).build())
+        val b = base(CH_MOVES, title, text).setAutoCancel(true)
+        if (!badged) b.addAction(0, "I badged", confirmBadge())
+        post(ID_MOVE, b.build())
     }
 
     fun alert(type: AlertType, text: String) {
@@ -83,14 +85,15 @@ class Notifier @Inject constructor(
             AlertType.TARGET_REACHED -> "Daily target reached"
             AlertType.MISSED_BADGE -> "Did you badge?"
         }
-        post(
-            ID_ALERT_BASE + type.ordinal,
-            base(type.channel(), title, text)
-                .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                .build(),
-        )
+        val b = base(type.channel(), title, text)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        if (type == AlertType.MISSED_BADGE) {
+            b.addAction(0, "I badged", confirmBadge())
+            b.addAction(0, "Fix it", quickFix())
+        }
+        post(ID_ALERT_BASE + type.ordinal, b.build())
     }
 
     private fun AlertType.channel() = when (this) {
@@ -115,6 +118,22 @@ class Notifier @Inject constructor(
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+    private fun confirmBadge(): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        3,
+        Intent(context, NotificationActionReceiver::class.java).setAction(NotificationActionReceiver.ACTION_CONFIRM_BADGE),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun quickFix(): PendingIntent = PendingIntent.getActivity(
+        context,
+        4,
+        MainActivity.quickFixIntent(context),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    fun cancelMove() = manager.cancel(ID_MOVE)
 
     @SuppressLint("MissingPermission")
     private fun post(id: Int, n: android.app.Notification) {

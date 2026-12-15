@@ -1,6 +1,9 @@
 package ma.qallidi.hadir.alerts
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.sync.Mutex
+import ma.qallidi.hadir.widget.Widgets
 import kotlinx.coroutines.sync.withLock
 import ma.qallidi.hadir.data.prefs.AppSettings
 import ma.qallidi.hadir.data.prefs.SettingsRepository
@@ -23,6 +26,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class AlertCoordinator @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val repo: PresenceRepository,
     private val settings: SettingsRepository,
     private val calendar: CalendarRepository,
@@ -47,13 +51,19 @@ class AlertCoordinator @Inject constructor(
                 else -> Unit
             }
         }
-        if (events.lastOrNull()?.badgeAt != null) notifier.cancelAlert(AlertType.MISSED_BADGE)
+        if (events.lastOrNull()?.badgeAt != null && change == null) {
+            notifier.cancelAlert(AlertType.MISSED_BADGE)
+            notifier.cancelMove()
+        } else if (events.lastOrNull()?.badgeAt != null) {
+            notifier.cancelAlert(AlertType.MISSED_BADGE)
+        }
 
         val last = events.lastOrNull()
         if (last == null) notifier.cancelTracking() else notifier.tracking(last.direction == Direction.IN, last.at)
 
         val rules = calendar.rulesFor(repo.dayOf(now))
         scheduler.replaceAll(AlertPlanner.plan(events, now, zone, rules).filter { s.enabled(it.type) })
+        Widgets.updateAll(context)
     }
 
     suspend fun onAlarm(type: AlertType) {

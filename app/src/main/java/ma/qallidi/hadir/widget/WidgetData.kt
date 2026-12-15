@@ -1,0 +1,57 @@
+package ma.qallidi.hadir.widget
+
+import android.content.Context
+import ma.qallidi.hadir.di.receiverEntryPoint
+import ma.qallidi.hadir.domain.engine.DayCalculator
+import ma.qallidi.hadir.domain.engine.DayPlanner
+import java.time.Instant
+import java.time.LocalTime
+import java.time.temporal.TemporalAdjusters
+
+/** A snapshot for the home-screen widgets; widgets refresh on every change and every 30 minutes. */
+data class WidgetData(
+    val hasEvents: Boolean,
+    val inside: Boolean,
+    val since: LocalTime?,
+    val insideMinutes: Int,
+    val targetMinutes: Int,
+    val remainingMinutes: Int,
+    val doneAt: LocalTime?,
+    val lunchMinutes: Int?,
+    val lunchLimit: Int,
+    val monthBalance: Int,
+    val dayLabel: String?,
+) {
+    val progress: Float get() = if (targetMinutes == 0) 0f else (insideMinutes.toFloat() / targetMinutes).coerceIn(0f, 1f)
+
+    companion object {
+        suspend fun load(context: Context): WidgetData {
+            val d = context.receiverEntryPoint()
+            val zone = d.zone()
+            val now: Instant = d.clock().instant()
+            val today = now.atZone(zone).toLocalDate()
+            val events = d.presence().eventsOn(today)
+            val plan = d.calendar().currentContext().plan(today)
+            val rules = d.calendar().rulesFor(today)
+            val s = DayCalculator.summarize(events, now, zone, rules)
+            val month = d.history().load(today.with(TemporalAdjusters.firstDayOfMonth()), today)
+            return WidgetData(
+                hasEvents = events.isNotEmpty(),
+                inside = s.isInside,
+                since = s.currentSince?.atZone(zone)?.toLocalTime(),
+                insideMinutes = s.inside.toMinutes().toInt(),
+                targetMinutes = plan.targetMinutes,
+                remainingMinutes = s.remaining.toMinutes().toInt(),
+                doneAt = s.doneAt?.atZone(zone)?.toLocalTime(),
+                lunchMinutes = s.lunch?.duration?.toMinutes()?.toInt(),
+                lunchLimit = rules.lunchLimit.toMinutes().toInt(),
+                monthBalance = DayPlanner.totals(month).balanceMinutes,
+                dayLabel = when {
+                    plan.targetMinutes == 0 -> plan.holidayName ?: "Day off"
+                    plan.ramadan -> "Ramadan"
+                    else -> null
+                },
+            )
+        }
+    }
+}

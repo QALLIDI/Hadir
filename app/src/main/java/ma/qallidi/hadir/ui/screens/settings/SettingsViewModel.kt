@@ -23,6 +23,10 @@ import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.data.prefs.StidLog
 import ma.qallidi.hadir.data.prefs.StidLogEntry
 import ma.qallidi.hadir.signals.wifi.WifiMonitor
+import android.net.Uri
+import ma.qallidi.hadir.data.prefs.ThemeMode
+import ma.qallidi.hadir.data.profile.ProfilePhoto
+import ma.qallidi.hadir.data.weather.WeatherRepository
 import ma.qallidi.hadir.signals.wifi.WifiReader
 import ma.qallidi.hadir.signals.Permissions
 import ma.qallidi.hadir.signals.SetupStatus
@@ -53,7 +57,27 @@ class SettingsViewModel @Inject constructor(
     private val alerts: AlertCoordinator,
     private val stidLog: StidLog,
     private val wifi: WifiMonitor,
+    private val profilePhoto: ProfilePhoto,
+    private val weather: WeatherRepository,
 ) : ViewModel() {
+
+    val photo = profilePhoto.photo
+    val weatherNow = weather.current
+
+    fun setTheme(mode: ThemeMode) = viewModelScope.launch { settings.setTheme(mode) }
+
+    fun setWeatherSky(on: Boolean) = viewModelScope.launch {
+        settings.setWeatherSky(on)
+        if (on) weather.refreshIfStale()
+    }
+
+    fun setPhoto(uri: Uri) = viewModelScope.launch {
+        if (!profilePhoto.set(uri)) message.value = "Couldn't use this picture."
+    }
+
+    fun clearPhoto() = viewModelScope.launch { profilePhoto.clear() }
+
+    fun setExportName(name: String) = viewModelScope.launch { settings.setExportName(name) }
 
     private val device = MutableStateFlow(DeviceInfo(Permissions.status(context), null, false))
     private val fence = MutableStateFlow<Boolean?>(null)

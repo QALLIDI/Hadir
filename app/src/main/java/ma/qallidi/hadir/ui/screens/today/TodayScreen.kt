@@ -50,6 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -81,7 +85,12 @@ private val HM = DateTimeFormatter.ofPattern("HH:mm")
 private val DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
 
 @Composable
-fun TodayRoute(onOpenSettings: () -> Unit, vm: TodayViewModel = hiltViewModel()) {
+fun TodayRoute(
+    onOpenSettings: () -> Unit,
+    quickFix: Boolean = false,
+    onQuickFixHandled: () -> Unit = {},
+    vm: TodayViewModel = hiltViewModel(),
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var permissionsReady by remember { mutableStateOf(true) }
@@ -89,16 +98,36 @@ fun TodayRoute(onOpenSettings: () -> Unit, vm: TodayViewModel = hiltViewModel())
         permissionsReady = Permissions.status(context).ready
         onPauseOrDispose { }
     }
-    TodayScreen(state, setupNeeded = !permissionsReady || !state.hasWorkplace, onOpenSettings = onOpenSettings, onEvent = vm::onEvent)
+    TodayScreen(
+        state,
+        setupNeeded = !permissionsReady || !state.hasWorkplace,
+        onOpenSettings = onOpenSettings,
+        onEvent = vm::onEvent,
+        quickFix = quickFix,
+        onQuickFixHandled = onQuickFixHandled,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TodayScreen(state: TodayUiState, setupNeeded: Boolean, onOpenSettings: () -> Unit, onEvent: (TodayEvent) -> Unit) {
+fun TodayScreen(
+    state: TodayUiState,
+    setupNeeded: Boolean,
+    onOpenSettings: () -> Unit,
+    onEvent: (TodayEvent) -> Unit,
+    quickFix: Boolean = false,
+    onQuickFixHandled: () -> Unit = {},
+) {
     val c = Hadir.colors
     val s = state.summary
     val fmt = { i: Instant -> i.atZone(state.zone).format(HM) }
     var sheetFor by remember { mutableStateOf<Direction?>(null) }
+    androidx.compose.runtime.LaunchedEffect(quickFix) {
+        if (quickFix) {
+            sheetFor = if (s.isInside) Direction.OUT else Direction.IN
+            onQuickFixHandled()
+        }
+    }
 
     Column(
         Modifier
@@ -108,8 +137,18 @@ fun TodayScreen(state: TodayUiState, setupNeeded: Boolean, onOpenSettings: () ->
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        Text(state.now.atZone(state.zone).format(DAY), color = c.muted, fontSize = 13.sp)
-        Text("Today", style = MaterialTheme.typography.headlineLarge, color = c.ink)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    state.now.atZone(state.zone).format(DAY) +
+                        (state.weather?.temperatureC?.let { "  ·  $it°" } ?: ""),
+                    color = c.ink2,
+                    fontSize = 13.sp,
+                )
+                Text("Today", style = MaterialTheme.typography.headlineLarge, color = c.ink)
+            }
+            Avatar(state, onOpenSettings)
+        }
         state.dayLabel?.let { Text(it, color = c.insideText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
 
         if (setupNeeded) SetupBanner(onOpenSettings)
@@ -299,6 +338,33 @@ private fun SignalSource.label() = when (this) {
     SignalSource.WIFI -> "Wi-Fi"
     SignalSource.STID -> "STid"
     SignalSource.MANUAL -> "Manual"
+}
+
+@Composable
+private fun Avatar(state: TodayUiState, onClick: () -> Unit) {
+    val c = Hadir.colors
+    Box(
+        Modifier
+            .size(46.dp)
+            .clip(CircleShape)
+            .background(c.surface)
+            .border(1.5.dp, c.card, CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "Profile and settings" },
+        contentAlignment = Alignment.Center,
+    ) {
+        val photo = state.photo
+        if (photo != null) {
+            androidx.compose.foundation.Image(
+                bitmap = photo.asImageBitmap(),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(state.initials.ifEmpty { "H" }, fontWeight = FontWeight.Bold, color = c.insideText, fontSize = 16.sp)
+        }
+    }
 }
 
 @Composable

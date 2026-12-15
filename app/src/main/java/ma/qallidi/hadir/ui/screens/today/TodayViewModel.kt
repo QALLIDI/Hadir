@@ -14,7 +14,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import android.graphics.Bitmap
 import ma.qallidi.hadir.data.prefs.SettingsRepository
+import ma.qallidi.hadir.data.profile.ProfilePhoto
+import ma.qallidi.hadir.data.weather.WeatherRepository
+import ma.qallidi.hadir.domain.model.WeatherNow
 import ma.qallidi.hadir.data.repository.CalendarRepository
 import ma.qallidi.hadir.domain.engine.DayPlanner
 import ma.qallidi.hadir.domain.model.DayType
@@ -44,6 +48,9 @@ data class TodayUiState(
     val hasWorkplace: Boolean = true,
     /** "Ramadan · 6h target", "Holiday · Throne Day"… null on a normal work day. */
     val dayLabel: String? = null,
+    val photo: Bitmap? = null,
+    val initials: String = "",
+    val weather: WeatherNow? = null,
 )
 
 sealed interface TodayEvent {
@@ -58,6 +65,8 @@ class TodayViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val recorder: SignalRecorder,
     private val calendar: CalendarRepository,
+    photo: ProfilePhoto,
+    weather: WeatherRepository,
     private val clock: Clock,
     private val zone: ZoneId,
 ) : ViewModel() {
@@ -75,7 +84,9 @@ class TodayViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { repo.observeDay(it) }
 
-    val state: StateFlow<TodayUiState> = combine(ticker, dayEvents, settings.settings, calendar.context) { now, events, appSettings, ctx ->
+    private val extras = combine(photo.photo, weather.current) { p, w -> p to w }
+
+    val state: StateFlow<TodayUiState> = combine(ticker, dayEvents, settings.settings, calendar.context, extras) { now, events, appSettings, ctx, (pic, w) ->
         val plan = ctx.plan(repo.dayOf(now))
         val rules = DayPlanner.rulesFor(plan, appSettings.rules())
         TodayUiState(
@@ -95,6 +106,9 @@ class TodayViewModel @Inject constructor(
                 plan.ramadan -> "Ramadan · ${plan.targetMinutes / 60}h${(plan.targetMinutes % 60).toString().padStart(2, '0')} target"
                 else -> null
             },
+            photo = pic,
+            initials = appSettings.exportName.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() },
+            weather = w.takeIf { appSettings.weatherSky },
         )
     }.stateIn(
         viewModelScope,

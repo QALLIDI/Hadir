@@ -342,7 +342,7 @@ Typography: **Space Grotesk** (headings 28/700, numbers 18–44/600–700), **In
 | M3 | Badge + Wi-Fi | STid notification listener + classifier, Wi-Fi detection, FusionEngine, Detection screen, missed-badge alert, Quick fix sheet + QS tile — **listener, classifier (configurable words + live log in Settings), Wi-Fi and releases done; QS tile and notification actions moved to M6** |
 | M4 | History & calendar | History (week/month), Calendar, day types, holidays, Ramadan schedule, balances — **done in code** (Moroccan holidays built in, Islamic dates from Umm al-Qura with a ±day shift) |
 | M5 | Evidence | PDF/CSV export, HR import + column mapping + Compare screen — **done in code** (HR import: CSV + Excel; PDF import waits for a real report) |
-| M6 | Final design + widgets | Full visual design from the canvas: animated weather skies (Open-Meteo), Urbanist/Inter fonts, profile photo, theme switch (system/light/dark); Glance widgets (large, time left, balance); QS tile + notification actions ("I badged", "Fix it") |
+| M6 | Final design + widgets | Full visual design from the canvas: animated weather skies (Open-Meteo), Urbanist/Inter fonts, profile photo, theme switch (system/light/dark); Glance widgets (large, time left, balance); QS tile + notification actions ("I badged", "Fix it") — **done in code** |
 | M7 | Privacy & backup | Biometric lock, encrypted Drive backup/restore, export all, delete all |
 | M8 | Polish | Field testing, battery tuning, French strings, accessibility pass |
 

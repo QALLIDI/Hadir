@@ -26,6 +26,8 @@ import javax.inject.Singleton
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
 
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
 data class Workplace(val lat: Double, val lng: Double, val radiusM: Int)
 
 data class AppSettings(
@@ -55,6 +57,8 @@ data class AppSettings(
     /** Name printed on exported reports. */
     val exportName: String = "",
     val hrMapping: HrColumnMapping? = null,
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+    val weatherSky: Boolean = true,
 ) {
     fun schedule() = ScheduleSettings(workDays, targetMinutes, ramadanEnabled, ramadanTargetMinutes)
 
@@ -105,6 +109,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val hijri = intPreferencesKey("hijri_offset")
         val exportName = stringPreferencesKey("export_name")
         val hrMapping = stringPreferencesKey("hr_mapping")
+        val theme = stringPreferencesKey("theme")
+        val weatherSky = booleanPreferencesKey("weather_sky")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { it.toSettings() }
@@ -186,6 +192,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         }
     }
 
+    suspend fun setTheme(mode: ThemeMode) {
+        context.settingsStore.edit { it[K.theme] = mode.name }
+    }
+
+    suspend fun setWeatherSky(on: Boolean) {
+        context.settingsStore.edit { it[K.weatherSky] = on }
+    }
+
     suspend fun setExportName(name: String) {
         context.settingsStore.edit { it[K.exportName] = name.trim() }
     }
@@ -230,6 +244,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             hijriOffset = this[K.hijri] ?: d.hijriOffset,
             exportName = this[K.exportName] ?: "",
             hrMapping = parseMapping(this[K.hrMapping]),
+            theme = ThemeMode.entries.firstOrNull { it.name == this[K.theme] } ?: ThemeMode.SYSTEM,
+            weatherSky = this[K.weatherSky] ?: true,
         )
     }
 }
