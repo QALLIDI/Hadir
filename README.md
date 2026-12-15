@@ -25,6 +25,15 @@ Open the run in the **Actions** tab, scroll to **Artifacts** and download `hadir
 
 ## Status
 
+**M4 – history and calendar · M5 – evidence** (this commit)
+
+- History: week/month bars against the target, totals, balance, average arrival and lunch, day list.
+- Calendar: month grid, tap a day to mark leave, sick, holiday, remote or off; work week; Moroccan public holidays built in; Ramadan dates (estimated, adjustable, confirmable) with a 6h target and no lunch alerts.
+- Today and alerts use the day's real target (holiday, Ramadan, day off).
+- Export: PDF (A4 attendance record) or CSV for a week, month or 3 months, shared from the phone.
+- Compare with HR: import the HR report (Excel or CSV), pick the columns once, see matches, differences and missing days, share the comparison as PDF.
+- Release builds: R8-optimised, not debuggable, no test buttons.
+
 **M3 – badge and Wi-Fi** (this commit)
 
 - STid: reads only STid Mobile ID's notifications (observe-only). Every one is classified (badge, failed, duplicate…) and shown in Settings › Badge › Recent STid notifications, so the rules can be tuned to STid's real wording. Badges confirm the current entry/exit, or mark one by themselves.

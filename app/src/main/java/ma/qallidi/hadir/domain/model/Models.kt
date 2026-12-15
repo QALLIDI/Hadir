@@ -39,6 +39,8 @@ data class WorkRules(
     val flapThreshold: Duration = Duration.ofMinutes(3),
     val mergeWindow: Duration = Duration.ofMinutes(5),
     val missedBadgeDelay: Duration = Duration.ofMinutes(2),
+    /** False on Ramadan days: no lunch alerts and no lunch added to "day done at". */
+    val expectLunch: Boolean = true,
 )
 
 data class Interval(val start: Instant, val end: Instant, val open: Boolean) {

@@ -38,7 +38,10 @@ android {
             if (keystorePath != null) signingConfig = signingConfigs.getByName("hadir")
         }
         release {
-            isMinifyEnabled = false
+            // Production build: R8 shrinks and optimises code and drops unused resources.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isDebuggable = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (keystorePath != null) "hadir" else "debug")
         }
@@ -49,6 +52,11 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    lint {
+        // Lint findings are reported (see the lint report artifact) but never block an APK.
+        abortOnError = false
+        checkReleaseBuilds = true
     }
     buildFeatures {
         compose = true

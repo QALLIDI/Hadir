@@ -28,7 +28,9 @@ object AppModule {
     @Provides
     @Singleton
     fun database(@ApplicationContext context: Context): HadirDatabase =
-        Room.databaseBuilder(context, HadirDatabase::class.java, "hadir.db").build()
+        Room.databaseBuilder(context, HadirDatabase::class.java, "hadir.db")
+            .addMigrations(HadirDatabase.MIGRATION_1_2)
+            .build()
 
     @Provides
     @Singleton

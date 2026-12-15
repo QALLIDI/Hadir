@@ -4,6 +4,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ma.qallidi.hadir.data.prefs.AppSettings
 import ma.qallidi.hadir.data.prefs.SettingsRepository
+import ma.qallidi.hadir.data.repository.CalendarRepository
 import ma.qallidi.hadir.data.repository.PresenceRepository
 import ma.qallidi.hadir.domain.engine.AlertPlanner
 import ma.qallidi.hadir.domain.engine.AlertType
@@ -24,6 +25,7 @@ import javax.inject.Singleton
 class AlertCoordinator @Inject constructor(
     private val repo: PresenceRepository,
     private val settings: SettingsRepository,
+    private val calendar: CalendarRepository,
     private val notifier: Notifier,
     private val scheduler: AlarmScheduler,
     private val clock: Clock,
@@ -50,14 +52,15 @@ class AlertCoordinator @Inject constructor(
         val last = events.lastOrNull()
         if (last == null) notifier.cancelTracking() else notifier.tracking(last.direction == Direction.IN, last.at)
 
-        scheduler.replaceAll(AlertPlanner.plan(events, now, zone, s.rules()).filter { s.enabled(it.type) })
+        val rules = calendar.rulesFor(repo.dayOf(now))
+        scheduler.replaceAll(AlertPlanner.plan(events, now, zone, rules).filter { s.enabled(it.type) })
     }
 
     suspend fun onAlarm(type: AlertType) {
         val s = settings.current()
         val now = clock.instant()
         val events = repo.eventsOn(repo.dayOf(now))
-        val rules = s.rules()
+        val rules = calendar.rulesFor(repo.dayOf(now))
         if (s.enabled(type) && AlertPlanner.isDue(type, events, now, zone, rules)) {
             val summary = DayCalculator.summarize(events, now, zone, rules)
             val lunch = summary.lunch?.duration

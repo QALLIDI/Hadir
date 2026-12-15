@@ -110,6 +110,7 @@ fun TodayScreen(state: TodayUiState, setupNeeded: Boolean, onOpenSettings: () ->
     ) {
         Text(state.now.atZone(state.zone).format(DAY), color = c.muted, fontSize = 13.sp)
         Text("Today", style = MaterialTheme.typography.headlineLarge, color = c.ink)
+        state.dayLabel?.let { Text(it, color = c.insideText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
 
         if (setupNeeded) SetupBanner(onOpenSettings)
 

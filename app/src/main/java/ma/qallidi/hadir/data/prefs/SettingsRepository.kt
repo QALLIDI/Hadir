@@ -16,7 +16,10 @@ import kotlinx.coroutines.flow.map
 import ma.qallidi.hadir.domain.engine.StidMatcher
 import ma.qallidi.hadir.domain.engine.StidMode
 import ma.qallidi.hadir.domain.engine.StidRules
+import ma.qallidi.hadir.domain.engine.HrColumnMapping
+import ma.qallidi.hadir.domain.model.ScheduleSettings
 import ma.qallidi.hadir.domain.model.WorkRules
+import java.time.DayOfWeek
 import java.time.Duration
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,7 +47,17 @@ data class AppSettings(
     val wifiEnabled: Boolean = true,
     /** Office network names (SSID, without quotes). */
     val officeSsids: Set<String> = emptySet(),
+    val workDays: Set<DayOfWeek> = ScheduleSettings().workDays,
+    val ramadanEnabled: Boolean = true,
+    val ramadanTargetMinutes: Int = 360,
+    /** Shift for Islamic holidays and Ramadan; Morocco is usually one day after Umm al-Qura. */
+    val hijriOffset: Int = 1,
+    /** Name printed on exported reports. */
+    val exportName: String = "",
+    val hrMapping: HrColumnMapping? = null,
 ) {
+    fun schedule() = ScheduleSettings(workDays, targetMinutes, ramadanEnabled, ramadanTargetMinutes)
+
     fun stidRules() = StidRules(
         packageName = stidPackage.trim().ifEmpty { StidRules.DEFAULT_PACKAGE },
         mode = if (stidKeywordMode) StidMode.KEYWORDS else StidMode.ANY,
@@ -86,6 +99,12 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val stidOngoing = booleanPreferencesKey("stid_ignore_ongoing")
         val wifiOn = booleanPreferencesKey("wifi_enabled")
         val ssids = stringSetPreferencesKey("office_ssids")
+        val workDays = stringSetPreferencesKey("work_days")
+        val ramadanOn = booleanPreferencesKey("ramadan_enabled")
+        val ramadanTarget = intPreferencesKey("ramadan_target_minutes")
+        val hijri = intPreferencesKey("hijri_offset")
+        val exportName = stringPreferencesKey("export_name")
+        val hrMapping = stringPreferencesKey("hr_mapping")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { it.toSettings() }
@@ -153,6 +172,36 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         context.settingsStore.edit { it[K.ssids] = (it[K.ssids] ?: emptySet()) - ssid }
     }
 
+    suspend fun setSchedule(
+        workDays: Set<DayOfWeek>? = null,
+        ramadanEnabled: Boolean? = null,
+        ramadanTargetMinutes: Int? = null,
+        hijriOffset: Int? = null,
+    ) {
+        context.settingsStore.edit { p ->
+            workDays?.let { p[K.workDays] = it.map { d -> d.name }.toSet() }
+            ramadanEnabled?.let { p[K.ramadanOn] = it }
+            ramadanTargetMinutes?.let { p[K.ramadanTarget] = it.coerceIn(180, 480) }
+            hijriOffset?.let { p[K.hijri] = it.coerceIn(-2, 2) }
+        }
+    }
+
+    suspend fun setExportName(name: String) {
+        context.settingsStore.edit { it[K.exportName] = name.trim() }
+    }
+
+    suspend fun setHrMapping(m: HrColumnMapping) {
+        context.settingsStore.edit {
+            it[K.hrMapping] = listOf(m.date, m.inTime, m.lunchOut, m.lunchIn, m.outTime, m.headerRows).joinToString(",")
+        }
+    }
+
+    private fun parseMapping(raw: String?): HrColumnMapping? {
+        val n = raw?.split(',')?.mapNotNull { it.trim().toIntOrNull() } ?: return null
+        if (n.size != 6) return null
+        return HrColumnMapping(n[0], n[1], n[2], n[3], n[4], n[5])
+    }
+
     private fun Preferences.toSettings(): AppSettings {
         val d = AppSettings()
         val lat = this[K.lat]
@@ -175,6 +224,12 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             stidIgnoreOngoing = this[K.stidOngoing] ?: false,
             wifiEnabled = this[K.wifiOn] ?: true,
             officeSsids = this[K.ssids] ?: emptySet(),
+            workDays = this[K.workDays]?.mapNotNull { n -> DayOfWeek.values().firstOrNull { it.name == n } }?.toSet() ?: d.workDays,
+            ramadanEnabled = this[K.ramadanOn] ?: true,
+            ramadanTargetMinutes = this[K.ramadanTarget] ?: d.ramadanTargetMinutes,
+            hijriOffset = this[K.hijri] ?: d.hijriOffset,
+            exportName = this[K.exportName] ?: "",
+            hrMapping = parseMapping(this[K.hrMapping]),
         )
     }
 }

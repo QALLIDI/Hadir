@@ -21,11 +21,11 @@ object AlertPlanner {
         val s = DayCalculator.summarize(events, now, zone, rules)
         val out = mutableListOf<PlannedAlert>()
 
-        s.lunch?.takeIf { it.open }?.let { lunch ->
+        s.lunch?.takeIf { it.open && rules.expectLunch }?.let { lunch ->
             out += PlannedAlert(AlertType.LUNCH_WARNING, lunch.start.plus(rules.lunchLimit).minus(rules.lunchWarning))
             out += PlannedAlert(AlertType.LUNCH_EXCEEDED, lunch.start.plus(rules.lunchLimit))
         }
-        if (s.isInside && s.inside < rules.dailyTarget) {
+        if (s.isInside && !rules.dailyTarget.isZero && s.inside < rules.dailyTarget) {
             out += PlannedAlert(AlertType.TARGET_REACHED, now.plus(rules.dailyTarget.minus(s.inside)))
         }
         events.maxByOrNull { it.at }?.let { last ->
@@ -36,12 +36,12 @@ object AlertPlanner {
 
     fun isDue(type: AlertType, events: List<PresenceEvent>, now: Instant, zone: ZoneId, rules: WorkRules = WorkRules()): Boolean {
         val s = DayCalculator.summarize(events, now, zone, rules)
-        val lunchElapsed: Duration? = s.lunch?.takeIf { it.open }?.duration
+        val lunchElapsed: Duration? = s.lunch?.takeIf { it.open && rules.expectLunch }?.duration
         return when (type) {
             AlertType.LUNCH_WARNING -> lunchElapsed != null &&
                 lunchElapsed >= rules.lunchLimit.minus(rules.lunchWarning) && lunchElapsed < rules.lunchLimit
             AlertType.LUNCH_EXCEEDED -> lunchElapsed != null && lunchElapsed >= rules.lunchLimit
-            AlertType.TARGET_REACHED -> s.inside >= rules.dailyTarget
+            AlertType.TARGET_REACHED -> !rules.dailyTarget.isZero && s.inside >= rules.dailyTarget
             AlertType.MISSED_BADGE -> events.maxByOrNull { it.at }?.let { FusionEngine.missedBadgeDue(it, now, rules) } == true
         }
     }

@@ -35,6 +35,12 @@ class PresenceRepository @Inject constructor(
     fun observeDay(day: LocalDate): Flow<List<PresenceEvent>> =
         events.observeDay(day.toString()).map { list -> list.map { it.toDomain() } }
 
+    fun observeRange(from: LocalDate, to: LocalDate): Flow<List<PresenceEvent>> =
+        events.observeRange(from.toString(), to.toString()).map { list -> list.map { it.toDomain() } }
+
+    suspend fun eventsBetween(from: LocalDate, to: LocalDate): List<PresenceEvent> =
+        events.getRange(from.toString(), to.toString()).map { it.toDomain() }
+
     suspend fun eventsOn(day: LocalDate): List<PresenceEvent> = events.getDay(day.toString()).map { it.toDomain() }
 
     /** Records a raw signal (always kept) and updates the day's presence events through the fusion engine. */

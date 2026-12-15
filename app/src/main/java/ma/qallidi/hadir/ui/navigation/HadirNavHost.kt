@@ -39,7 +39,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import ma.qallidi.hadir.ui.screens.other.PlaceholderScreen
+import ma.qallidi.hadir.ui.screens.calendar.CalendarRoute
+import ma.qallidi.hadir.ui.screens.compare.CompareRoute
+import ma.qallidi.hadir.ui.screens.export.ExportRoute
+import ma.qallidi.hadir.ui.screens.history.HistoryRoute
 import ma.qallidi.hadir.ui.screens.settings.SettingsRoute
 import ma.qallidi.hadir.ui.screens.today.TodayRoute
 import ma.qallidi.hadir.ui.theme.Hadir
@@ -57,7 +60,10 @@ private val tabs = listOf(
 fun HadirNavHost() {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
-    val current = entry?.destination?.route ?: "today"
+    val current = when (val r = entry?.destination?.route ?: "today") {
+        "export", "compare" -> "history"
+        else -> r
+    }
 
     Box(Modifier.fillMaxSize().background(Hadir.colors.sky)) {
         Column(Modifier.fillMaxSize()) {
@@ -71,8 +77,12 @@ fun HadirNavHost() {
                         }
                     })
                 }
-                composable("calendar") { PlaceholderScreen("Calendar", "Day types, balance and Ramadan schedule arrive in milestone M4.") }
-                composable("history") { PlaceholderScreen("History", "Week and month history, export and HR comparison arrive in M4–M5.") }
+                composable("calendar") { CalendarRoute() }
+                composable("history") {
+                    HistoryRoute(onExport = { nav.navigate("export") }, onCompare = { nav.navigate("compare") })
+                }
+                composable("export") { ExportRoute(onBack = { nav.popBackStack() }) }
+                composable("compare") { CompareRoute(onBack = { nav.popBackStack() }) }
                 composable("settings") { SettingsRoute() }
             }
             PillNav(current) { route ->

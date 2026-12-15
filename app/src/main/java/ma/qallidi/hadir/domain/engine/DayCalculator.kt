@@ -47,7 +47,7 @@ object DayCalculator {
         val insideMinutes = Duration.ofMinutes(inside.toMinutes())
         val remaining = rules.dailyTarget.minus(insideMinutes).let { if (it.isNegative) Duration.ZERO else it }
 
-        val lunchStillToCome = lunch == null && now.atZone(zone).toLocalTime().isBefore(rules.lunchWindowEnd)
+        val lunchStillToCome = rules.expectLunch && lunch == null && now.atZone(zone).toLocalTime().isBefore(rules.lunchWindowEnd)
         val doneAt = if (isInside && !remaining.isZero) {
             now.plus(remaining).plus(if (lunchStillToCome) rules.lunchLimit else Duration.ZERO)
         } else {

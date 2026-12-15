@@ -65,17 +65,21 @@ jobs:
       - name: Unit tests (domain engine)
         run: gradle --no-daemon testDebugUnitTest
 
-      - name: Build APK
+      # Production APK: release build type (R8, not debuggable, no test tools), signed with the Hadir key.
+      - name: Build release APK
         run: |
-          gradle --no-daemon assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/Hadir-$HADIR_VERSION.apk"
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Hadir-$HADIR_VERSION.apk"
 
-      - name: Upload test report
+      - name: Upload test and lint reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-test-report
-          path: app/build/reports/tests/testDebugUnitTest/
+          name: reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-*.html
+            app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: ignore
 
       - name: Upload APK
@@ -101,5 +105,5 @@ jobs:
             git push origin ":refs/tags/latest" 2>/dev/null || true
             gh release create latest "$APK" --prerelease --target "$GITHUB_SHA" \
               --title "Hadir latest build (0.${GITHUB_RUN_NUMBER}-dev)" \
-              --notes "Automatic build of \`main\` at ${GITHUB_SHA::7}. Download the APK below and install it on your phone."
+              --notes "Automatic production build of \`main\` at ${GITHUB_SHA::7}. Download the APK below and install it on your phone."
           fi

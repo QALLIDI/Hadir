@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ma.qallidi.hadir.data.prefs.SettingsRepository
+import ma.qallidi.hadir.data.repository.CalendarRepository
+import ma.qallidi.hadir.domain.engine.DayPlanner
+import ma.qallidi.hadir.domain.model.DayType
 import ma.qallidi.hadir.data.repository.PresenceRepository
 import ma.qallidi.hadir.signals.SignalRecorder
 import ma.qallidi.hadir.domain.engine.DayCalculator
@@ -39,6 +42,8 @@ data class TodayUiState(
     val summary: DaySummary,
     val missedBadge: PresenceEvent?,
     val hasWorkplace: Boolean = true,
+    /** "Ramadan · 6h target", "Holiday · Throne Day"… null on a normal work day. */
+    val dayLabel: String? = null,
 )
 
 sealed interface TodayEvent {
@@ -52,6 +57,7 @@ class TodayViewModel @Inject constructor(
     private val repo: PresenceRepository,
     private val settings: SettingsRepository,
     private val recorder: SignalRecorder,
+    private val calendar: CalendarRepository,
     private val clock: Clock,
     private val zone: ZoneId,
 ) : ViewModel() {
@@ -69,8 +75,9 @@ class TodayViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { repo.observeDay(it) }
 
-    val state: StateFlow<TodayUiState> = combine(ticker, dayEvents, settings.settings) { now, events, appSettings ->
-        val rules = appSettings.rules()
+    val state: StateFlow<TodayUiState> = combine(ticker, dayEvents, settings.settings, calendar.context) { now, events, appSettings, ctx ->
+        val plan = ctx.plan(repo.dayOf(now))
+        val rules = DayPlanner.rulesFor(plan, appSettings.rules())
         TodayUiState(
             now = now,
             zone = zone,
@@ -79,6 +86,15 @@ class TodayViewModel @Inject constructor(
             summary = DayCalculator.summarize(events, now, zone, rules),
             missedBadge = events.lastOrNull()?.takeIf { FusionEngine.missedBadgeDue(it, now, rules) },
             hasWorkplace = appSettings.workplace != null,
+            dayLabel = when {
+                plan.type == DayType.HOLIDAY -> "Holiday" + (plan.holidayName?.let { " · $it" } ?: "")
+                plan.type == DayType.OFF -> "Day off"
+                plan.type == DayType.LEAVE -> "Leave"
+                plan.type == DayType.SICK -> "Sick leave"
+                plan.type == DayType.REMOTE -> "Remote day"
+                plan.ramadan -> "Ramadan · ${plan.targetMinutes / 60}h${(plan.targetMinutes % 60).toString().padStart(2, '0')} target"
+                else -> null
+            },
         )
     }.stateIn(
         viewModelScope,

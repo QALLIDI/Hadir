@@ -3,6 +3,7 @@ package ma.qallidi.hadir.data.db
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,13 @@ interface PresenceEventDao {
     @Query("SELECT * FROM presence_event WHERE day = :day ORDER BY atUtc")
     suspend fun getDay(day: String): List<PresenceEventEntity>
 
+    /** ISO day strings sort like dates, so BETWEEN works. */
+    @Query("SELECT * FROM presence_event WHERE day BETWEEN :from AND :to ORDER BY atUtc")
+    fun observeRange(from: String, to: String): Flow<List<PresenceEventEntity>>
+
+    @Query("SELECT * FROM presence_event WHERE day BETWEEN :from AND :to ORDER BY atUtc")
+    suspend fun getRange(from: String, to: String): List<PresenceEventEntity>
+
     @Insert
     suspend fun insert(event: PresenceEventEntity): Long
 
@@ -36,4 +44,49 @@ interface PresenceEventDao {
 
     @Insert
     suspend fun insertRevision(revision: PresenceEventRevisionEntity): Long
+}
+
+@Dao
+interface CalendarDao {
+    @Query("SELECT * FROM day_type")
+    fun observeDayTypes(): Flow<List<DayTypeEntity>>
+
+    @Query("SELECT * FROM day_type")
+    suspend fun dayTypes(): List<DayTypeEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun setDayType(entity: DayTypeEntity)
+
+    @Query("DELETE FROM day_type WHERE day = :day")
+    suspend fun clearDayType(day: String)
+
+    @Query("SELECT * FROM ramadan_period")
+    fun observeRamadan(): Flow<List<RamadanEntity>>
+
+    @Query("SELECT * FROM ramadan_period")
+    suspend fun ramadan(): List<RamadanEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun setRamadan(entity: RamadanEntity)
+}
+
+@Dao
+interface HrDao {
+    @Insert
+    suspend fun insertReport(report: HrReportEntity): Long
+
+    @Insert
+    suspend fun insertRecords(records: List<HrRecordEntity>)
+
+    @Query("SELECT * FROM hr_report ORDER BY importedAt DESC LIMIT 1")
+    fun observeLatestReport(): Flow<HrReportEntity?>
+
+    @Query("SELECT * FROM hr_record WHERE reportId = :reportId ORDER BY day")
+    fun observeRecords(reportId: Long): Flow<List<HrRecordEntity>>
+
+    @Query("DELETE FROM hr_record")
+    suspend fun clearRecords()
+
+    @Query("DELETE FROM hr_report")
+    suspend fun clearReports()
 }
