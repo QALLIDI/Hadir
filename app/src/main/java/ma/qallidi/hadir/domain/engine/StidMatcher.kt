@@ -22,7 +22,8 @@ data class StidRules(
     val mode: StidMode = StidMode.ANY,
     val successKeywords: List<String> = emptyList(),
     val failureKeywords: List<String> = DEFAULT_FAILURE,
-    val ignoreOngoing: Boolean = false,
+    /** STid's permanent "Bluetooth enabled" notification appears when the app is opened, not when badging. */
+    val ignoreOngoing: Boolean = true,
     val dedupeWindow: Duration = Duration.ofSeconds(20),
 ) {
     companion object {
@@ -67,4 +68,19 @@ object StidMatcher {
         Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().trim()
 
     fun parseKeywords(csv: String): List<String> = csv.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+}
+
+/**
+ * STid shows "Successful identification : <reader>" inside its own app when a badge works (no notification).
+ * Hadir reads that line from STid's screen (accessibility, STid only). Pure.
+ */
+object StidScreenMatcher {
+    private val success = listOf("successful identification", "identification reussie", "identification successful")
+    private val failure = listOf("fail", "echec", "error", "erreur", "refus", "denied")
+
+    /** The success line among the texts on STid's screen, or null. */
+    fun successLine(texts: List<String>): String? = texts.firstOrNull { t ->
+        val n = StidMatcher.normalize(t)
+        success.any { n.contains(it) } && failure.none { n.contains(it) }
+    }?.trim()
 }

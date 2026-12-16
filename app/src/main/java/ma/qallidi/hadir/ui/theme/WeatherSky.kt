@@ -57,7 +57,6 @@ fun WeatherSky(weather: Weather, dark: Boolean, modifier: Modifier = Modifier) {
     val storm = img(R.drawable.sky_clouds_storm)
     val fog = img(R.drawable.sky_fog)
     val stars = img(R.drawable.sky_stars)
-    val moon = img(R.drawable.sky_moon)
     val rainFar = img(R.drawable.sky_rain_far)
     val rainNear = img(R.drawable.sky_rain_near)
     val dim = remember { dimFilter() }
@@ -74,12 +73,7 @@ fun WeatherSky(weather: Weather, dark: Boolean, modifier: Modifier = Modifier) {
                 tiled(stars, tile = 780f, t = t, dur = 0f, vx = 0f, vy = 0f, alpha = 1f)
                 val twinkle = 0.25f + 0.65f * wave(t, 5f)
                 tiled(stars, tile = 520f, t = t, dur = 0f, vx = 0f, vy = 0f, alpha = twinkle, ox = 130f, oy = 90f)
-                val m = 44f * density
-                drawImage(
-                    moon, srcOffset = IntOffset.Zero, srcSize = IntSize(moon.width, moon.height),
-                    dstOffset = IntOffset((size.width / 2 - m / 2).roundToInt(), (2 * density).roundToInt()),
-                    dstSize = IntSize(m.roundToInt(), m.roundToInt()),
-                )
+                moon(t)
             }
             Weather.CLOUDY -> {
                 val f = if (dark) dim else null
@@ -238,6 +232,42 @@ private fun DrawScope.sun(t: Float) {
             alpha = 0.92f + 0.08f * pulse,
         )
     }
+}
+
+/** Full moon top-right, below the status bar, with a soft halo (design: dark + clear). */
+private fun DrawScope.moon(t: Float) {
+    val d = density
+    val r = 30f * d
+    val center = Offset(size.width - 76f * d, 104f * d)
+    val pulse = wave(t, 9f)
+    drawCircle(
+        Brush.radialGradient(
+            0f to Color(240, 232, 200, 70),
+            0.45f to Color(240, 232, 200, 25),
+            1f to Color.Transparent,
+            center = center,
+            radius = r * 3.2f,
+        ),
+        radius = r * 3.2f,
+        center = center,
+        alpha = 0.85f + 0.15f * pulse,
+    )
+    drawCircle(
+        Brush.radialGradient(
+            0f to Color(0xFFFFFDF4),
+            0.7f to Color(0xFFE9E3CF),
+            1f to Color(0xFFD9D2BC),
+            center = Offset(center.x - r * 0.3f, center.y - r * 0.3f),
+            radius = r * 1.3f,
+        ),
+        radius = r,
+        center = center,
+    )
+    // A few soft "maria" so it reads as the moon, not a dot.
+    val mare = Color(0xFFC9C1A8).copy(alpha = 0.55f)
+    drawCircle(mare, radius = r * 0.22f, center = Offset(center.x - r * 0.25f, center.y - r * 0.15f))
+    drawCircle(mare, radius = r * 0.15f, center = Offset(center.x + r * 0.3f, center.y + r * 0.2f))
+    drawCircle(mare, radius = r * 0.1f, center = Offset(center.x - r * 0.05f, center.y + r * 0.45f))
 }
 
 /** Lightning: two quick flashes every 9 s. */

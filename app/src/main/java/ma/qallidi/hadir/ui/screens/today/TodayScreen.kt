@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
@@ -245,6 +246,27 @@ private fun StatusCard(state: TodayUiState, fmt: (Instant) -> String) {
                     Text("Waiting for the office zone or a badge", fontSize = 12.sp, color = c.muted)
                 }
             }
+        }
+        s.finished -> Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(c.insideContainer)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            IconDisc(Icons.Filled.CheckCircle, c.inside, Color.White)
+            Column(Modifier.weight(1f)) {
+                Text("Day finished", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = c.ink)
+                val last = state.events.last()
+                Text(
+                    "Left at ${fmt(since)}" + (last.badgeAt?.let { " · badged ${fmt(it)}" } ?: ""),
+                    fontSize = 12.sp, color = c.ink2,
+                )
+            }
+            // Fixed figure: nothing ticks once the day is done.
+            Text(DurationFormatter.hoursMinutes(s.inside), style = NumberStyle, fontSize = 20.sp, color = c.insideText)
         }
         else -> {
             val inside = s.isInside

@@ -16,6 +16,8 @@ import ma.qallidi.hadir.signals.SignalRecorder
 import ma.qallidi.hadir.signals.geofence.GeofenceRegistrar
 import ma.qallidi.hadir.signals.stid.StidProcessor
 import ma.qallidi.hadir.signals.wifi.WifiMonitor
+import ma.qallidi.hadir.signals.reader.ReaderProcessor
+import ma.qallidi.hadir.signals.reader.ReaderScanner
 import java.time.Clock
 
 /** Dependencies for broadcast receivers, which Android creates itself. */
@@ -28,6 +30,8 @@ interface ReceiverEntryPoint {
     fun settings(): SettingsRepository
     fun stid(): StidProcessor
     fun wifi(): WifiMonitor
+    fun reader(): ReaderProcessor
+    fun readerScanner(): ReaderScanner
     fun presence(): PresenceRepository
     fun calendar(): CalendarRepository
     fun history(): HistoryRepository

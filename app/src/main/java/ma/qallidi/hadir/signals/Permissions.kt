@@ -18,6 +18,10 @@ data class SetupStatus(
     val batteryUnrestricted: Boolean,
     /** Notification access for reading STid (optional: GPS works without it). */
     val notificationAccess: Boolean = false,
+    /** Bluetooth scan for the STid reader ("Nearby devices" on Android 12+). */
+    val nearbyDevices: Boolean = true,
+    /** Hadir's accessibility service is on (reads STid's "Successful identification" panel). */
+    val stidScreen: Boolean = false,
 ) {
     val ready get() = fineLocation && backgroundLocation && notifications
 }
@@ -35,5 +39,8 @@ object Permissions {
             c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
         batteryUnrestricted = c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName),
         notificationAccess = c.packageName in NotificationManagerCompat.getEnabledListenerPackages(c),
+        stidScreen = android.provider.Settings.Secure.getString(c.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            ?.split(':')?.any { it.startsWith(c.packageName + "/") } == true,
+        nearbyDevices = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || granted(c, Manifest.permission.BLUETOOTH_SCAN),
     )
 }

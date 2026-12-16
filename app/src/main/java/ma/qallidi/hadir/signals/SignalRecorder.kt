@@ -18,7 +18,17 @@ class SignalRecorder @Inject constructor(
     private val alerts: AlertCoordinator,
 ) {
     suspend fun record(signal: Signal, payloadJson: String? = null): FusionChange {
-        val change = repo.record(signal, settings.current().rules(), payloadJson)
+        val rules = settings.current().rules()
+        val change = repo.record(signal, rules, payloadJson)
+        // Badge at the reader a moment before GPS/Wi-Fi noticed the move: it confirms this event now.
+        val confirmed = (change as? FusionChange.Added)?.let { repo.applyPendingReaderBadge(it.event, rules) }
+        alerts.refresh(confirmed ?: change)
+        return confirmed ?: change
+    }
+
+    /** Badge inferred from the office STid reader (Bluetooth). */
+    suspend fun readerBadge(at: java.time.Instant, payloadJson: String): FusionChange? {
+        val change = repo.readerBadge(at, payloadJson, settings.current().rules())
         alerts.refresh(change)
         return change
     }

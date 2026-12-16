@@ -9,9 +9,11 @@ import ma.qallidi.hadir.data.db.PresenceEventRevisionEntity
 import ma.qallidi.hadir.data.db.RawSignalEntity
 import ma.qallidi.hadir.domain.engine.FusionChange
 import ma.qallidi.hadir.domain.engine.FusionEngine
+import ma.qallidi.hadir.domain.engine.ReaderProximity
 import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.PresenceEvent
 import ma.qallidi.hadir.domain.model.Signal
+import ma.qallidi.hadir.domain.model.SignalKind
 import ma.qallidi.hadir.domain.model.SignalSource
 import ma.qallidi.hadir.domain.model.WorkRules
 import java.time.Clock
@@ -88,6 +90,51 @@ class PresenceRepository @Inject constructor(
                 createdAt = clock.millis(),
             ),
         )
+    }
+
+    /**
+     * A badge inferred from the STid reader (Bluetooth). Always kept as evidence; it only marks today's last
+     * event as badged when that event is within the merge window (it never creates or flips an event).
+     * @return the change, or null when no event was close enough (yet).
+     */
+    suspend fun readerBadge(at: Instant, payloadJson: String, rules: WorkRules): FusionChange? = db.withTransaction {
+        signals.insert(
+            RawSignalEntity(
+                source = SignalSource.STID.name,
+                kind = SignalKind.BADGE.name,
+                atUtc = at.toEpochMilli(),
+                payloadJson = payloadJson,
+                createdAt = clock.millis(),
+            ),
+        )
+        confirmWith(at, rules)
+    }
+
+    /**
+     * Called after a GPS/Wi-Fi event: a reader badge seen shortly *before* it (badge at the door, GPS a minute
+     * later) now confirms it.
+     */
+    suspend fun applyPendingReaderBadge(event: PresenceEvent, rules: WorkRules): FusionChange? = db.withTransaction {
+        if (event.badgeAt != null) return@withTransaction null
+        val from = event.at.minus(rules.mergeWindow).toEpochMilli()
+        val pending = signals.find(SignalSource.STID.name, SignalKind.BADGE.name, from, event.at.toEpochMilli())
+            .lastOrNull { it.payloadJson?.contains("\"via\":\"reader\"") == true } ?: return@withTransaction null
+        confirmWith(Instant.ofEpochMilli(pending.atUtc), rules)
+    }
+
+    private suspend fun confirmWith(at: Instant, rules: WorkRules): FusionChange? {
+        val today = events.getDay(dayOf(at).toString())
+        val target = ReaderProximity.eventToConfirm(today.map { it.toDomain() }, at, rules) ?: return null
+        val row = today.last()
+        val after = ReaderProximity.confirmed(target, at)
+        events.update(
+            row.copy(
+                badgeAtUtc = at.toEpochMilli(),
+                sources = after.sources.joinToString(",") { it.name },
+                updatedAt = clock.millis(),
+            ),
+        )
+        return FusionChange.Merged(target, after.copy(id = row.id))
     }
 
     /**

@@ -21,6 +21,7 @@ data class WidgetData(
     val lunchLimit: Int,
     val monthBalance: Int,
     val dayLabel: String?,
+    val finished: Boolean = false,
 ) {
     val progress: Float get() = if (targetMinutes == 0) 0f else (insideMinutes.toFloat() / targetMinutes).coerceIn(0f, 1f)
 
@@ -46,6 +47,7 @@ data class WidgetData(
                 lunchMinutes = s.lunch?.duration?.toMinutes()?.toInt(),
                 lunchLimit = rules.lunchLimit.toMinutes().toInt(),
                 monthBalance = DayPlanner.totals(month).balanceMinutes,
+                finished = s.finished,
                 dayLabel = when {
                     plan.targetMinutes == 0 -> plan.holidayName ?: "Day off"
                     plan.ramadan -> "Ramadan"

@@ -25,6 +25,18 @@ Open the run in the **Actions** tab, scroll to **Artifacts** and download `hadir
 
 ## Status
 
+**Badge detection** (this commit)
+
+- Day finished: leaving after reaching your target ends the day: no running timer (app, notification, widget), and the time after you left no longer counts as outside.
+
+- Main signal: STid's "Successful identification : ATTIJARIWAFAv1" panel, read by Hadir's accessibility service (STid app only; Setup › See STid badges).
+
+- STid Mobile ID only vibrates when you badge (no notification), so Hadir now notices the office STid reader over Bluetooth: being right next to it counts as a badge.
+- Settings › Badge › **Find my reader**: stand at the entrance reader, pick the strongest device. Sensitivity slider (dBm).
+- A reader badge only confirms an entry/exit seen by GPS or Wi-Fi (just before or after it); walking past the reader inside never flips you outside.
+- STid's permanent "Bluetooth enabled" notification (shown when the STid app is opened) is ignored, so it's never counted as a badge.
+- Fixes: profile photo row layout, moon position.
+
 **M6 – final design and widgets** (this commit)
 
 - Design: live weather sky behind every screen (sunny, cloudy, rain, storm, fog; night version in dark mode) from the office's weather; Urbanist + Inter fonts; profile photo and initials; theme switch (System / Light / Dark) in Settings › Appearance.

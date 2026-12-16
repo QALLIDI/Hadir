@@ -373,3 +373,18 @@ Typography: **Space Grotesk** (headings 28/700, numbers 18–44/600–700), **In
 | HR report format changes | Pluggable importers + saved column mapping |
 | Data loss (phone lost/changed) | Encrypted daily Drive backup, JSON export |
 | Credibility of a self-made log | Append-only raw signals, audit trail for manual edits, multi-source confidence shown in exports |
+
+
+## Addendum — badge detection (Dec 2026)
+
+Field test: STid Mobile ID gives **no notification** when badging, only a vibration. Its only notification is a permanent, untitled "Bluetooth enabled" one shown when the STid app is opened; it is ignored by default (ignore permanent notifications = on). The notification listener stays as a
+backup, but the main badge signal is now **Bluetooth proximity to the office STid reader** (Architect Blue readers
+advertise over BLE). The user saves the reader once (Find my reader); a hardware-filtered background scan delivers
+sightings to `ReaderReceiver`; `ReaderProximity` (pure, tested) emits one badge per approach (strong signal after being
+away ≥ 45 s, ≥ 90 s between badges). A reader badge only confirms the last un-badged event within the merge window,
+including a GPS/Wi-Fi event that arrives up to 5 min later; it never creates or flips an event. Payload `{"via":"reader"}`.
+
+**Update (16 Dec):** a successful badge shows an in-app panel in STid: "Successful identification : ATTIJARIWAFAv1"
+(no system notification). Hadir now reads that line with an accessibility service limited to STid's package
+(`StidScreenService`, `StidScreenMatcher`, tested): one badge per panel, duplicates within 20 s ignored; the card number
+on the screen is never stored. This is the primary badge signal; the Bluetooth reader stays as an optional backup.

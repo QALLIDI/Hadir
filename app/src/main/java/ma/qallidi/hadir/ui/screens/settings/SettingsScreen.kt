@@ -143,6 +143,16 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel) {
                         context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg))
                     }
                 }
+                Step(
+                    "See STid badges",
+                    "Settings opens: Installed apps › Hadir · STid badge › On. If Android says \u201CRestricted setting\u201D: App info › ⋮ › Allow restricted settings.",
+                    st.stidScreen,
+                ) { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Step("Nearby devices", "Lets Hadir notice the office STid reader when you badge", st.nearbyDevices) {
+                        singleLauncher.launch(Manifest.permission.BLUETOOTH_SCAN)
+                    }
+                }
                 Step("Read STid notifications", "So Hadir sees when you badge. If Android says \u201CRestricted setting\u201D: App info › ⋮ › Allow restricted settings, then try again.", st.notificationAccess, optional = true) {
                     context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 }
@@ -157,7 +167,9 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel) {
         WorkplaceCard(state, vm)
 
         // 3. Badge and Wi-Fi
-        Section("Badge (STid)", "A badge confirms your entries and exits")
+        Section("Badge", "Each \u201CSuccessful identification\u201D in STid counts as a badge. The reader below is an optional backup.")
+        ReaderCard(state, vm)
+        Section("STid notifications", "Backup, for STid versions that show a notification")
         StidCard(state, vm)
         Section("Office Wi-Fi", "Connecting to it confirms you're inside")
         WifiCard(state, vm)
@@ -293,11 +305,20 @@ private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
                 Column(Modifier.weight(1f)) {
                     Text("Profile photo", color = c.ink, fontWeight = FontWeight.Medium)
                     Text("Stays on this phone", fontSize = 12.sp, color = c.muted)
+                    Row {
+                        TextButton(
+                            onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
+                        ) { Text(if (photo == null) "Choose" else "Change") }
+                        if (photo != null) {
+                            Spacer(Modifier.width(16.dp))
+                            TextButton(
+                                onClick = { vm.clearPhoto() },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
+                            ) { Text("Remove", color = c.muted) }
+                        }
+                    }
                 }
-                TextButton(onClick = {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }) { Text(if (photo == null) "Choose" else "Change") }
-                if (photo != null) TextButton(onClick = { vm.clearPhoto() }) { Text("Remove", color = c.muted) }
             }
             OutlinedTextField(
                 value = name,
@@ -329,6 +350,84 @@ private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
                 fontSize = 12.sp, color = c.muted,
                 modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun ReaderCard(state: SettingsUiState, vm: SettingsViewModel) {
+    val c = Hadir.colors
+    val s = state.settings
+    val found by vm.discovered.collectAsStateWithLifecycle()
+    var threshold by remember(s.readerThresholdDbm) { mutableFloatStateOf(s.readerThresholdDbm.toFloat()) }
+    Card {
+        Column(Modifier.padding(vertical = 6.dp)) {
+            Toggle("Detect badges at the reader", s.readerEnabled) { vm.setReaderEnabled(it) }
+            if (!state.setup.nearbyDevices) {
+                Text("Allow \u201CNearby devices\u201D in Setup first.", fontSize = 12.sp, color = c.outsideText,
+                    modifier = Modifier.padding(horizontal = 14.dp))
+            }
+            s.readers.forEach { r ->
+                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.CheckCircle, null, tint = c.inside, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(r.name, color = c.ink, fontSize = 14.sp)
+                        Text(r.address, color = c.muted, fontSize = 11.sp)
+                    }
+                    TextButton(onClick = { vm.removeReader(r.address) }) { Text("Remove") }
+                }
+            }
+            val list = found
+            if (list == null) {
+                OutlinedButton(
+                    onClick = { vm.findReaders() },
+                    shape = CircleShape,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth(),
+                ) { Text(if (s.readers.isEmpty()) "Find my reader" else "Add another reader", color = c.ink) }
+                Text(
+                    "Stand right in front of the STid reader at the entrance, tap Find, then pick the device with the strongest signal.",
+                    fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 14.dp),
+                )
+            } else {
+                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Searching… strongest first", color = c.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { vm.stopFinding() }) { Text("Stop") }
+                }
+                list.take(12).forEach { d ->
+                    val likely = d.name.contains("stid", ignoreCase = true) || d.name.contains("arc", ignoreCase = true)
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                d.name.ifBlank { "Unnamed device" } + if (likely) "  · likely STid" else "",
+                                color = if (likely) c.insideText else c.ink, fontSize = 14.sp,
+                            )
+                            Text("${d.address} · ${d.rssi} dBm (best ${d.bestRssi})", color = c.muted, fontSize = 11.sp)
+                        }
+                        TextButton(onClick = { vm.addReader(d) }) { Text("This one") }
+                    }
+                }
+            }
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Counts as a badge from", color = c.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text("${threshold.roundToInt()} dBm", style = NumberStyle, color = c.ink)
+                }
+                Slider(
+                    value = threshold,
+                    onValueChange = { threshold = it },
+                    valueRange = -90f..-50f,
+                    steps = 7,
+                    onValueChangeFinished = { vm.setReaderThreshold(threshold.roundToInt()) },
+                )
+                Text(
+                    "Closer to −50: only right at the reader. Closer to −90: from further away. If badges are missed, move it left; if walking past counts, move it right.",
+                    fontSize = 12.sp, color = c.muted,
+                )
+            }
         }
     }
 }
@@ -366,12 +465,12 @@ private fun StidCard(state: SettingsUiState, vm: SettingsViewModel) {
             Toggle("Ignore permanent STid notifications", s.stidIgnoreOngoing) { vm.setStid(ignoreOngoing = it) }
 
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Recent STid notifications", fontWeight = FontWeight.SemiBold, color = c.ink, modifier = Modifier.weight(1f))
+                Text("Recent badge detections", fontWeight = FontWeight.SemiBold, color = c.ink, modifier = Modifier.weight(1f))
                 if (state.stidRecent.isNotEmpty()) TextButton(onClick = { vm.clearStidLog() }) { Text("Clear") }
             }
             if (state.stidRecent.isEmpty()) {
                 Text(
-                    "None yet. Badge once, then come back here: you'll see exactly what STid showed and how Hadir read it.",
+                    "None yet. Badge once, then come back here to see what Hadir detected.",
                     fontSize = 12.sp,
                     color = c.muted,
                     modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp),

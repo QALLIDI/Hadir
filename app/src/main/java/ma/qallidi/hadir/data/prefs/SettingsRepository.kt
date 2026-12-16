@@ -28,6 +28,16 @@ private val Context.settingsStore by preferencesDataStore(name = "settings")
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** A Bluetooth device (the STid reader at the door), stored as "address|name". */
+data class SavedReader(val address: String, val name: String) {
+    fun encode() = "$address|${name.replace("|", " ")}"
+
+    companion object {
+        fun decode(s: String): SavedReader? = s.split('|', limit = 2).takeIf { it.size == 2 && it[0].isNotBlank() }
+            ?.let { SavedReader(it[0], it[1]) }
+    }
+}
+
 data class Workplace(val lat: Double, val lng: Double, val radiusM: Int)
 
 data class AppSettings(
@@ -45,7 +55,7 @@ data class AppSettings(
     val stidKeywordMode: Boolean = false,
     val stidSuccessKeywords: String = "",
     val stidFailureKeywords: String = StidRules.DEFAULT_FAILURE.joinToString(", "),
-    val stidIgnoreOngoing: Boolean = false,
+    val stidIgnoreOngoing: Boolean = true,
     val wifiEnabled: Boolean = true,
     /** Office network names (SSID, without quotes). */
     val officeSsids: Set<String> = emptySet(),
@@ -58,6 +68,10 @@ data class AppSettings(
     val exportName: String = "",
     val hrMapping: HrColumnMapping? = null,
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    val readerEnabled: Boolean = true,
+    /** Office STid readers saved from "Find my reader". */
+    val readers: List<SavedReader> = emptyList(),
+    val readerThresholdDbm: Int = -70,
     val weatherSky: Boolean = true,
 ) {
     fun schedule() = ScheduleSettings(workDays, targetMinutes, ramadanEnabled, ramadanTargetMinutes)
@@ -111,6 +125,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val hrMapping = stringPreferencesKey("hr_mapping")
         val theme = stringPreferencesKey("theme")
         val weatherSky = booleanPreferencesKey("weather_sky")
+        val readerOn = booleanPreferencesKey("reader_enabled")
+        val readers = stringSetPreferencesKey("readers")
+        val readerThreshold = intPreferencesKey("reader_threshold")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { it.toSettings() }
@@ -192,6 +209,25 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         }
     }
 
+    suspend fun setReaderEnabled(on: Boolean) {
+        context.settingsStore.edit { it[K.readerOn] = on }
+    }
+
+    suspend fun addReader(r: SavedReader) {
+        context.settingsStore.edit { p ->
+            val cur = (p[K.readers] ?: emptySet()).filterNot { it.startsWith(r.address + "|") }.toSet()
+            p[K.readers] = cur + r.encode()
+        }
+    }
+
+    suspend fun removeReader(address: String) {
+        context.settingsStore.edit { p -> p[K.readers] = (p[K.readers] ?: emptySet()).filterNot { it.startsWith("$address|") }.toSet() }
+    }
+
+    suspend fun setReaderThreshold(dbm: Int) {
+        context.settingsStore.edit { it[K.readerThreshold] = dbm.coerceIn(-95, -40) }
+    }
+
     suspend fun setTheme(mode: ThemeMode) {
         context.settingsStore.edit { it[K.theme] = mode.name }
     }
@@ -235,7 +271,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             stidKeywordMode = this[K.stidKw] ?: false,
             stidSuccessKeywords = this[K.stidOk] ?: "",
             stidFailureKeywords = this[K.stidFail] ?: d.stidFailureKeywords,
-            stidIgnoreOngoing = this[K.stidOngoing] ?: false,
+            stidIgnoreOngoing = this[K.stidOngoing] ?: true,
             wifiEnabled = this[K.wifiOn] ?: true,
             officeSsids = this[K.ssids] ?: emptySet(),
             workDays = this[K.workDays]?.mapNotNull { n -> DayOfWeek.values().firstOrNull { it.name == n } }?.toSet() ?: d.workDays,
@@ -246,6 +282,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             hrMapping = parseMapping(this[K.hrMapping]),
             theme = ThemeMode.entries.firstOrNull { it.name == this[K.theme] } ?: ThemeMode.SYSTEM,
             weatherSky = this[K.weatherSky] ?: true,
+            readerEnabled = this[K.readerOn] ?: true,
+            readers = this[K.readers].orEmpty().mapNotNull { SavedReader.decode(it) }.sortedBy { it.name },
+            readerThresholdDbm = this[K.readerThreshold] ?: -70,
         )
     }
 }

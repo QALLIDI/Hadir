@@ -56,4 +56,6 @@ data class DaySummary(
     val remaining: Duration,
     val doneAt: Instant?,
     val lunchIncludedInDoneAt: Boolean,
+    /** Left after reaching the target: the day is over, so no timer runs and outside time stops counting. */
+    val finished: Boolean = false,
 )

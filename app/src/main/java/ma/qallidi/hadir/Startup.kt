@@ -8,6 +8,7 @@ import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.di.ApplicationScope
 import ma.qallidi.hadir.signals.geofence.GeofenceRegistrar
 import ma.qallidi.hadir.signals.wifi.WifiMonitor
+import ma.qallidi.hadir.signals.reader.ReaderScanner
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,6 +20,7 @@ class Startup @Inject constructor(
     private val registrar: GeofenceRegistrar,
     private val alerts: AlertCoordinator,
     private val wifi: WifiMonitor,
+    private val reader: ReaderScanner,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
     fun run() {
@@ -26,6 +28,7 @@ class Startup @Inject constructor(
         wifi.start()
         scope.launch {
             registrar.register(settings.current().workplace)
+            settings.current().let { if (it.readerEnabled) reader.startBackground(it.readers) }
             alerts.refresh(null)
         }
     }

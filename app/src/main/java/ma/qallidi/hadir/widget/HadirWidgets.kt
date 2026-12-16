@@ -67,10 +67,11 @@ class StatusWidget : GlanceAppWidget() {
                     Text(
                         when {
                             !d.hasEvents -> d.dayLabel ?: "Not arrived yet"
+                            d.finished -> "Day finished · left ${d.since?.format(HM) ?: "—"}"
                             d.inside -> "Inside since ${d.since?.format(HM) ?: "—"}"
                             else -> "Outside since ${d.since?.format(HM) ?: "—"}"
                         },
-                        style = TextStyle(color = if (d.inside) Blue else Orange, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                        style = TextStyle(color = if (d.inside || d.finished) Blue else Orange, fontSize = 13.sp, fontWeight = FontWeight.Medium),
                     )
                 }
                 Spacer(GlanceModifier.height(8.dp))

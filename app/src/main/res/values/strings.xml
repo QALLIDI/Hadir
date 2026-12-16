@@ -4,4 +4,6 @@
     <string name="widget_timeleft_desc">Time left today</string>
     <string name="widget_balance_desc">This month\'s balance</string>
     <string name="tile_label">Hadir</string>
+    <string name="stid_screen_label">Hadir · STid badge</string>
+    <string name="stid_screen_desc">Lets Hadir see the \"Successful identification\" message in the STid Mobile ID app, so each badge is recorded. Hadir only looks at the STid app, never taps anything and never reads other apps.</string>
 </resources>

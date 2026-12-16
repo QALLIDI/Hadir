@@ -8,6 +8,11 @@
     <!-- Office Wi-Fi (reading its name also needs the location permission above) -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Badge: notice the office STid reader over Bluetooth (scan only, never connects) -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <!-- Weather for the animated sky (Open-Meteo, location rounded to ~1 km) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Alerts -->
@@ -55,12 +60,30 @@
             </intent-filter>
         </service>
 
+        <!-- STid badge: reads the "Successful identification" panel in the STid app only. -->
+        <service
+            android:name=".signals.stid.StidScreenService"
+            android:exported="true"
+            android:label="@string/stid_screen_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/stid_screen_service" />
+        </service>
+
         <receiver
             android:name=".signals.wifi.WifiReceiver"
             android:exported="false" />
 
         <receiver
             android:name=".alerts.AlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".signals.reader.ReaderReceiver"
             android:exported="false" />
 
         <receiver

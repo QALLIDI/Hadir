@@ -45,10 +45,10 @@ class StidMatcherTest {
         assertEquals(StidVerdict.BADGE, StidMatcher.classify(later, rules, first, first.at))
     }
 
-    @Test fun `ongoing notifications can be ignored`() {
-        val n = notice("Service en cours", ongoing = true)
-        assertEquals(StidVerdict.BADGE, StidMatcher.classify(n, rules, null, null))
-        assertEquals(StidVerdict.ONGOING_IGNORED, StidMatcher.classify(n, rules.copy(ignoreOngoing = true), null, null))
+    @Test fun `STid's permanent Bluetooth enabled notification is ignored by default`() {
+        val n = notice("Bluetooth enabled", title = "", ongoing = true)
+        assertEquals(StidVerdict.ONGOING_IGNORED, StidMatcher.classify(n, rules, null, null))
+        assertEquals(StidVerdict.BADGE, StidMatcher.classify(n, rules.copy(ignoreOngoing = false), null, null))
     }
 
     @Test fun `keywords parse from a comma list`() {

@@ -32,7 +32,9 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         deps.scope().launch {
             try {
-                deps.registrar().register(deps.settings().current().workplace)
+                val s = deps.settings().current()
+                deps.registrar().register(s.workplace)
+                if (s.readerEnabled) deps.readerScanner().startBackground(s.readers)
                 deps.alerts().refresh(null)
             } finally {
                 pending.finish()

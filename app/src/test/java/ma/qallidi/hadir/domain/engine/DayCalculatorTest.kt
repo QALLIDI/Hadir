@@ -28,10 +28,26 @@ class DayCalculatorTest {
     @Test fun `typical day sums inside and outside time`() {
         val s = DayCalculator.summarize(typicalDay, at("18:00"), zone)
         assertEquals(Duration.ofMinutes(231 + 253), s.inside) // 3h51 + 4h13
-        assertEquals(Duration.ofMinutes(52 + 19), s.outside)
+        // Target reached before leaving: the time after the last exit isn't "outside".
+        assertEquals(Duration.ofMinutes(52), s.outside)
         assertEquals(Duration.ofMinutes(52), s.lunch!!.duration)
         assertFalse(s.isInside)
+        assertTrue(s.finished)
         assertNull(s.doneAt)
+    }
+
+    @Test fun `leaving before the target is not finished and keeps counting outside`() {
+        val early = listOf(ev(Direction.IN, "08:45"), ev(Direction.OUT, "12:36"), ev(Direction.IN, "13:28"), ev(Direction.OUT, "16:00"))
+        val s = DayCalculator.summarize(early, at("17:00"), zone)
+        assertFalse(s.finished)
+        assertEquals(Duration.ofMinutes(52 + 60), s.outside)
+    }
+
+    @Test fun `coming back after finishing reopens the day`() {
+        val back = typicalDay + ev(Direction.IN, "18:30")
+        val s = DayCalculator.summarize(back, at("18:40"), zone)
+        assertFalse(s.finished)
+        assertTrue(s.isInside)
     }
 
     @Test fun `ongoing lunch is detected inside the window`() {

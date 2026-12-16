@@ -23,6 +23,11 @@ import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.data.prefs.StidLog
 import ma.qallidi.hadir.data.prefs.StidLogEntry
 import ma.qallidi.hadir.signals.wifi.WifiMonitor
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
+import ma.qallidi.hadir.data.prefs.SavedReader
+import ma.qallidi.hadir.signals.reader.ReaderScanner
+import ma.qallidi.hadir.signals.reader.SeenDevice
 import android.net.Uri
 import ma.qallidi.hadir.data.prefs.ThemeMode
 import ma.qallidi.hadir.data.profile.ProfilePhoto
@@ -59,7 +64,59 @@ class SettingsViewModel @Inject constructor(
     private val wifi: WifiMonitor,
     private val profilePhoto: ProfilePhoto,
     private val weather: WeatherRepository,
+    private val readerScanner: ReaderScanner,
 ) : ViewModel() {
+
+    /** null = not searching; a list = live results of "Find my reader". */
+    val discovered = MutableStateFlow<List<SeenDevice>?>(null)
+    private var discovery: Job? = null
+
+    fun findReaders() {
+        discovery?.cancel()
+        if (!readerScanner.bluetoothOn()) {
+            message.value = "Turn Bluetooth on, then try again."
+            return
+        }
+        discovered.value = emptyList()
+        discovery = viewModelScope.launch {
+            withTimeoutOrNull(20_000) {
+                readerScanner.discover().collect { discovered.value = it }
+            }
+            if (discovered.value.isNullOrEmpty()) {
+                message.value = "No Bluetooth device found. Allow \u201CNearby devices\u201D in Setup and stand next to the reader."
+                discovered.value = null
+            }
+        }
+    }
+
+    fun stopFinding() {
+        discovery?.cancel()
+        discovered.value = null
+    }
+
+    fun addReader(d: SeenDevice) = viewModelScope.launch {
+        settings.addReader(SavedReader(d.address, d.name.ifBlank { "Reader" }))
+        stopFinding()
+        message.value = "Reader saved. Badge as usual: Hadir counts being right next to it."
+        applyReaders()
+    }
+
+    fun removeReader(address: String) = viewModelScope.launch {
+        settings.removeReader(address)
+        applyReaders()
+    }
+
+    fun setReaderEnabled(on: Boolean) = viewModelScope.launch {
+        settings.setReaderEnabled(on)
+        applyReaders()
+    }
+
+    fun setReaderThreshold(dbm: Int) = viewModelScope.launch { settings.setReaderThreshold(dbm) }
+
+    private suspend fun applyReaders() {
+        val s = settings.current()
+        readerScanner.startBackground(if (s.readerEnabled) s.readers else emptyList())
+    }
 
     val photo = profilePhoto.photo
     val weatherNow = weather.current
@@ -98,6 +155,7 @@ class SettingsViewModel @Inject constructor(
 
     /** Permissions can change in system settings at any time, so re-read them on every resume. */
     fun onResume() {
+        viewModelScope.launch { applyReaders() }
         viewModelScope.launch {
             device.value = DeviceInfo(
                 setup = Permissions.status(context),

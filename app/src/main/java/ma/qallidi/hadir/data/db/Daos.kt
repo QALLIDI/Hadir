@@ -15,6 +15,9 @@ interface RawSignalDao {
 
     @Query("SELECT * FROM raw_signal WHERE atUtc BETWEEN :fromUtc AND :toUtc ORDER BY atUtc")
     fun observeBetween(fromUtc: Long, toUtc: Long): Flow<List<RawSignalEntity>>
+
+    @Query("SELECT * FROM raw_signal WHERE source = :source AND kind = :kind AND atUtc BETWEEN :fromUtc AND :toUtc ORDER BY atUtc")
+    suspend fun find(source: String, kind: String, fromUtc: Long, toUtc: Long): List<RawSignalEntity>
 }
 
 @Dao

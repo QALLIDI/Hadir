@@ -58,10 +58,12 @@ class AlertCoordinator @Inject constructor(
             notifier.cancelAlert(AlertType.MISSED_BADGE)
         }
 
-        val last = events.lastOrNull()
-        if (last == null) notifier.cancelTracking() else notifier.tracking(last.direction == Direction.IN, last.at)
-
         val rules = calendar.rulesFor(repo.dayOf(now))
+        val last = events.lastOrNull()
+        val finished = DayCalculator.summarize(events, now, zone, rules).finished
+        // No running timer once the day is done (left after reaching the target).
+        if (last == null || finished) notifier.cancelTracking() else notifier.tracking(last.direction == Direction.IN, last.at)
+
         scheduler.replaceAll(AlertPlanner.plan(events, now, zone, rules).filter { s.enabled(it.type) })
         Widgets.updateAll(context)
     }
