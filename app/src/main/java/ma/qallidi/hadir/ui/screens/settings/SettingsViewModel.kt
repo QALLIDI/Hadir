@@ -26,6 +26,9 @@ import ma.qallidi.hadir.signals.wifi.WifiMonitor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
 import ma.qallidi.hadir.data.prefs.SavedReader
+import ma.qallidi.hadir.data.prefs.SettingsBackup
+import ma.qallidi.hadir.data.prefs.SettingsRepository.Place
+import ma.qallidi.hadir.signals.position.PositionChecker
 import ma.qallidi.hadir.signals.reader.ReaderScanner
 import ma.qallidi.hadir.signals.reader.SeenDevice
 import android.net.Uri
@@ -65,7 +68,61 @@ class SettingsViewModel @Inject constructor(
     private val profilePhoto: ProfilePhoto,
     private val weather: WeatherRepository,
     private val readerScanner: ReaderScanner,
+    private val backup: SettingsBackup,
+    private val positions: PositionChecker,
 ) : ViewModel() {
+
+    /** The place being measured right now, if any. */
+    val capturing = MutableStateFlow<Place?>(null)
+
+    /** Takes the best of a few GPS fixes where the user stands and saves it as [place]. */
+    fun capturePlace(place: Place) = viewModelScope.launch {
+        if (!Permissions.status(context).fineLocation) {
+            message.value = "Allow precise location first (Setup above)."
+            return@launch
+        }
+        capturing.value = place
+        try {
+            val f = positions.bestFix()
+            if (f == null) {
+                message.value = "No GPS fix. Stand still near a window or the entrance and try again."
+                return@launch
+            }
+            settings.setPlace(place, f)
+            if (place == Place.DESK) {
+                // The office zone now centres on your desk instead of the building's address.
+                settings.setWorkplace(f.lat, f.lng, settings.current().workplace?.radiusM ?: 150)
+                applyDetection()
+            }
+            val name = when (place) { Place.READER -> "Reader"; Place.DESK -> "Desk"; Place.DOOR -> "Door" }
+            message.value = "$name saved (±${f.accuracyM.toInt()} m)." +
+                if (f.accuracyM > 25) " That's vague indoors: try again a few steps away from walls." else ""
+        } finally {
+            capturing.value = null
+        }
+    }
+
+    fun clearPlace(place: Place) = viewModelScope.launch { settings.setPlace(place, null) }
+
+    fun exportSettings(uri: Uri) = viewModelScope.launch {
+        message.value = try {
+            backup.exportTo(uri)
+            "Settings saved. Keep this file to restore Hadir after a reinstall."
+        } catch (e: Exception) {
+            "Couldn't save the file."
+        }
+    }
+
+    fun restoreSettings(uri: Uri) = viewModelScope.launch {
+        message.value = try {
+            val n = backup.importFrom(uri)
+            applyReaders()
+            onResume()
+            "Restored $n settings (reader, office, Wi-Fi, rules, alerts…)."
+        } catch (e: Exception) {
+            "This isn't a Hadir settings file."
+        }
+    }
 
     /** null = not searching; a list = live results of "Find my reader". */
     val discovered = MutableStateFlow<List<SeenDevice>?>(null)

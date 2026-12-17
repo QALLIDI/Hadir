@@ -11,6 +11,11 @@ import ma.qallidi.hadir.domain.engine.ReaderState
 import ma.qallidi.hadir.domain.engine.StidNotice
 import ma.qallidi.hadir.domain.engine.StidVerdict
 import ma.qallidi.hadir.signals.SignalRecorder
+import ma.qallidi.hadir.domain.engine.FusionChange
+import ma.qallidi.hadir.domain.model.Direction
+import ma.qallidi.hadir.domain.model.Signal
+import ma.qallidi.hadir.domain.model.SignalKind
+import ma.qallidi.hadir.domain.model.SignalSource
 import org.json.JSONObject
 import java.time.Instant
 import javax.inject.Inject
@@ -41,14 +46,19 @@ class ReaderProcessor @Inject constructor(
         state = next
         if (!badge) return@withLock
 
-        val change = recorder.readerBadge(
-            at,
+        // The reader is the badge: it records the entry/exit by itself (GPS/Wi-Fi only add to it).
+        val change = recorder.record(
+            Signal(SignalSource.STID, SignalKind.BADGE, at),
             JSONObject().put("via", "reader").put("rssi", rssi).put("reader", reader.name).toString(),
         )
+        val what = when (change) {
+            is FusionChange.Added -> if (change.event.direction == Direction.IN) "entry recorded" else "exit recorded"
+            is FusionChange.Merged -> "confirmed your move"
+            else -> "no change"
+        }
         log.add(
             StidLogEntry(
-                StidNotice(SOURCE, address, "Reader ${reader.name.ifBlank { address.takeLast(5) }}", "$rssi dBm" +
-                    if (change == null) " · waiting for GPS/Wi-Fi" else " · confirmed your move", false, at),
+                StidNotice(SOURCE, address, "Reader ${reader.name.ifBlank { address.takeLast(5) }}", "$rssi dBm · $what", false, at),
                 StidVerdict.BADGE,
             ),
         )

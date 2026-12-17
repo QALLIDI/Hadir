@@ -1,8 +1,5 @@
 package ma.qallidi.hadir.domain.engine
 
-import ma.qallidi.hadir.domain.model.PresenceEvent
-import ma.qallidi.hadir.domain.model.SignalSource
-import ma.qallidi.hadir.domain.model.WorkRules
 import java.time.Duration
 import java.time.Instant
 
@@ -35,16 +32,4 @@ object ReaderProximity {
         val badge = approach && gapOk
         return ReaderState(near = true, lastStrongAt = at, lastBadgeAt = if (badge) at else state.lastBadgeAt) to badge
     }
-
-    /**
-     * A reader badge confirms an entry/exit; it never creates one (walking past the reader inside the building
-     * must not flip you outside). Returns the event to mark, if one is within the merge window before or after.
-     */
-    fun eventToConfirm(events: List<PresenceEvent>, badgeAt: Instant, rules: WorkRules = WorkRules()): PresenceEvent? =
-        events.lastOrNull()?.takeIf {
-            it.badgeAt == null && Duration.between(it.at, badgeAt).abs() <= rules.mergeWindow
-        }
-
-    fun confirmed(event: PresenceEvent, badgeAt: Instant): PresenceEvent =
-        event.copy(badgeAt = badgeAt, sources = event.sources + SignalSource.STID)
 }

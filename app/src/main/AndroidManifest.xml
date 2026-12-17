@@ -28,10 +28,12 @@
 
     <application
         android:name=".HadirApp"
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="${appLabel}"
         android:supportsRtl="true"
         android:theme="@style/Theme.Hadir">
         <activity
@@ -49,16 +51,6 @@
             android:name=".signals.geofence.GeofenceReceiver"
             android:exported="false" />
 
-        <!-- STid badge detection: reads only STid's notifications (DAT §6.3). -->
-        <service
-            android:name=".signals.stid.StidListenerService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
 
         <!-- STid badge: reads the "Successful identification" panel in the STid app only. -->
         <service
@@ -80,6 +72,10 @@
 
         <receiver
             android:name=".alerts.AlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".signals.position.PositionCheckReceiver"
             android:exported="false" />
 
         <receiver

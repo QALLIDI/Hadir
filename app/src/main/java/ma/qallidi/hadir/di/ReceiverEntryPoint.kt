@@ -18,6 +18,7 @@ import ma.qallidi.hadir.signals.stid.StidProcessor
 import ma.qallidi.hadir.signals.wifi.WifiMonitor
 import ma.qallidi.hadir.signals.reader.ReaderProcessor
 import ma.qallidi.hadir.signals.reader.ReaderScanner
+import ma.qallidi.hadir.signals.position.PositionChecker
 import java.time.Clock
 
 /** Dependencies for broadcast receivers, which Android creates itself. */
@@ -32,6 +33,7 @@ interface ReceiverEntryPoint {
     fun wifi(): WifiMonitor
     fun reader(): ReaderProcessor
     fun readerScanner(): ReaderScanner
+    fun positions(): PositionChecker
     fun presence(): PresenceRepository
     fun calendar(): CalendarRepository
     fun history(): HistoryRepository

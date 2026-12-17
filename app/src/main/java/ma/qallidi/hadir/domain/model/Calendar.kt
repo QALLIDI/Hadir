@@ -51,11 +51,13 @@ data class DayRecord(
     val manualEvents: Int,
     /** Past day that ended "inside": the exit was never recorded. */
     val missingExit: Boolean,
+    /** False for days before Hadir was installed: they don't count in targets or balance. */
+    val tracked: Boolean = true,
 ) {
     val date: LocalDate get() = plan.date
 
-    /** Balance counts work days only; a leave or holiday never makes you owe time. */
-    val balanceMinutes: Int get() = if (plan.type == DayType.WORK) insideMinutes - plan.targetMinutes else 0
+    /** Balance counts tracked work days only; a leave, holiday or day before Hadir never makes you owe time. */
+    val balanceMinutes: Int get() = if (plan.type == DayType.WORK && tracked) insideMinutes - plan.targetMinutes else 0
 }
 
 data class PeriodTotals(

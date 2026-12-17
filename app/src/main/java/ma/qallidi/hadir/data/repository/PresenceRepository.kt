@@ -9,7 +9,6 @@ import ma.qallidi.hadir.data.db.PresenceEventRevisionEntity
 import ma.qallidi.hadir.data.db.RawSignalEntity
 import ma.qallidi.hadir.domain.engine.FusionChange
 import ma.qallidi.hadir.domain.engine.FusionEngine
-import ma.qallidi.hadir.domain.engine.ReaderProximity
 import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.PresenceEvent
 import ma.qallidi.hadir.domain.model.Signal
@@ -39,6 +38,9 @@ class PresenceRepository @Inject constructor(
 
     fun observeRange(from: LocalDate, to: LocalDate): Flow<List<PresenceEvent>> =
         events.observeRange(from.toString(), to.toString()).map { list -> list.map { it.toDomain() } }
+
+    /** First day with any event: tracking started then. Null before the first event. */
+    val firstDay: Flow<LocalDate?> = events.observeFirstDay().map { it?.let(LocalDate::parse) }
 
     suspend fun eventsBetween(from: LocalDate, to: LocalDate): List<PresenceEvent> =
         events.getRange(from.toString(), to.toString()).map { it.toDomain() }
@@ -93,48 +95,50 @@ class PresenceRepository @Inject constructor(
     }
 
     /**
-     * A badge inferred from the STid reader (Bluetooth). Always kept as evidence; it only marks today's last
-     * event as badged when that event is within the merge window (it never creates or flips an event).
-     * @return the change, or null when no event was close enough (yet).
+     * Where the phone was ~45 s after a badge says whether it was an entry or an exit. Fixes the badge's
+     * event when the simple in/out switch got it wrong; removes it when it was only a walk past the reader
+     * (you stayed on the same side). Every change gets an audit revision.
+     * @return what happened, for the badge log.
      */
-    suspend fun readerBadge(at: Instant, payloadJson: String, rules: WorkRules): FusionChange? = db.withTransaction {
-        signals.insert(
-            RawSignalEntity(
-                source = SignalSource.STID.name,
-                kind = SignalKind.BADGE.name,
-                atUtc = at.toEpochMilli(),
-                payloadJson = payloadJson,
-                createdAt = clock.millis(),
-            ),
-        )
-        confirmWith(at, rules)
-    }
-
-    /**
-     * Called after a GPS/Wi-Fi event: a reader badge seen shortly *before* it (badge at the door, GPS a minute
-     * later) now confirms it.
-     */
-    suspend fun applyPendingReaderBadge(event: PresenceEvent, rules: WorkRules): FusionChange? = db.withTransaction {
-        if (event.badgeAt != null) return@withTransaction null
-        val from = event.at.minus(rules.mergeWindow).toEpochMilli()
-        val pending = signals.find(SignalSource.STID.name, SignalKind.BADGE.name, from, event.at.toEpochMilli())
-            .lastOrNull { it.payloadJson?.contains("\"via\":\"reader\"") == true } ?: return@withTransaction null
-        confirmWith(Instant.ofEpochMilli(pending.atUtc), rules)
-    }
-
-    private suspend fun confirmWith(at: Instant, rules: WorkRules): FusionChange? {
-        val today = events.getDay(dayOf(at).toString())
-        val target = ReaderProximity.eventToConfirm(today.map { it.toDomain() }, at, rules) ?: return null
-        val row = today.last()
-        val after = ReaderProximity.confirmed(target, at)
-        events.update(
-            row.copy(
-                badgeAtUtc = at.toEpochMilli(),
-                sources = after.sources.joinToString(",") { it.name },
-                updatedAt = clock.millis(),
-            ),
-        )
-        return FusionChange.Merged(target, after.copy(id = row.id))
+    suspend fun applyPositionDirection(badgeAt: Instant, dir: Direction): String = db.withTransaction {
+        val rows = events.getDay(dayOf(badgeAt).toString())
+        val idx = rows.indexOfLast { it.badgeAtUtc == badgeAt.toEpochMilli() }
+        if (idx < 0) return@withTransaction "no event to check"
+        val row = rows[idx]
+        val label = if (dir == Direction.IN) "entry" else "exit"
+        if (row.direction == dir.name) return@withTransaction "$label confirmed by position"
+        // GPS or Wi-Fi saw the same move as the badge: two signals agree, a single indoor fix doesn't overrule them.
+        if (row.sources.split(',').any { it == SignalSource.GEOFENCE.name || it == SignalSource.WIFI.name }) {
+            return@withTransaction "kept (GPS agrees with the badge)"
+        }
+        val now = clock.millis()
+        val before = rows.getOrNull(idx - 1)?.direction ?: Direction.OUT.name
+        val passBy = idx == rows.lastIndex && before == dir.name
+        if (passBy) {
+            events.delete(row)
+            events.insertRevision(
+                PresenceEventRevisionEntity(
+                    eventId = row.id,
+                    oldJson = "{\"direction\":\"${row.direction}\",\"atUtc\":${row.atUtc}}",
+                    newJson = "{\"deleted\":true}",
+                    changedAt = now,
+                    reason = "Walked past the reader: position says still ${if (dir == Direction.IN) "inside" else "outside"}",
+                ),
+            )
+            "walk past the reader, ignored"
+        } else {
+            events.update(row.copy(direction = dir.name, updatedAt = now))
+            events.insertRevision(
+                PresenceEventRevisionEntity(
+                    eventId = row.id,
+                    oldJson = "{\"direction\":\"${row.direction}\"}",
+                    newJson = "{\"direction\":\"${dir.name}\"}",
+                    changedAt = now,
+                    reason = "Direction from position after the badge",
+                ),
+            )
+            "corrected to $label by position"
+        }
     }
 
     /**

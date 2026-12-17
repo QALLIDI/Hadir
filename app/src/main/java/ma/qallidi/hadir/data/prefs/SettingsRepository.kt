@@ -5,7 +5,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -16,7 +20,9 @@ import kotlinx.coroutines.flow.map
 import ma.qallidi.hadir.domain.engine.StidMatcher
 import ma.qallidi.hadir.domain.engine.StidMode
 import ma.qallidi.hadir.domain.engine.StidRules
+import ma.qallidi.hadir.domain.engine.GeoPoint
 import ma.qallidi.hadir.domain.engine.HrColumnMapping
+import ma.qallidi.hadir.domain.engine.OfficePlaces
 import ma.qallidi.hadir.domain.model.ScheduleSettings
 import ma.qallidi.hadir.domain.model.WorkRules
 import java.time.DayOfWeek
@@ -72,6 +78,8 @@ data class AppSettings(
     /** Office STid readers saved from "Find my reader". */
     val readers: List<SavedReader> = emptyList(),
     val readerThresholdDbm: Int = -70,
+    /** Exact spots: STid reader, my desk, company door after the reader. */
+    val places: OfficePlaces = OfficePlaces(),
     val weatherSky: Boolean = true,
 ) {
     fun schedule() = ScheduleSettings(workDays, targetMinutes, ramadanEnabled, ramadanTargetMinutes)
@@ -128,6 +136,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val readerOn = booleanPreferencesKey("reader_enabled")
         val readers = stringSetPreferencesKey("readers")
         val readerThreshold = intPreferencesKey("reader_threshold")
+        val placeReader = stringPreferencesKey("place_reader")
+        val placeDesk = stringPreferencesKey("place_desk")
+        val placeDoor = stringPreferencesKey("place_door")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { it.toSettings() }
@@ -209,6 +220,17 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         }
     }
 
+    enum class Place { READER, DESK, DOOR }
+
+    suspend fun setPlace(place: Place, point: GeoPoint?) {
+        val key = when (place) {
+            Place.READER -> K.placeReader
+            Place.DESK -> K.placeDesk
+            Place.DOOR -> K.placeDoor
+        }
+        context.settingsStore.edit { if (point == null) it.remove(key) else it[key] = point.encode() }
+    }
+
     suspend fun setReaderEnabled(on: Boolean) {
         context.settingsStore.edit { it[K.readerOn] = on }
     }
@@ -252,6 +274,55 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         return HrColumnMapping(n[0], n[1], n[2], n[3], n[4], n[5])
     }
 
+    /** Every setting as JSON (type-tagged), for the backup file. */
+    suspend fun exportJson(): String {
+        val prefs = context.settingsStore.data.first()
+        val out = JSONObject()
+        prefs.asMap().forEach { (key, value) ->
+            val entry = when (value) {
+                is Boolean -> JSONObject().put("t", "b").put("v", value)
+                is Int -> JSONObject().put("t", "i").put("v", value)
+                is Long -> JSONObject().put("t", "l").put("v", value)
+                is Double -> JSONObject().put("t", "d").put("v", value)
+                is Float -> JSONObject().put("t", "f").put("v", value.toDouble())
+                is String -> JSONObject().put("t", "s").put("v", value)
+                is Set<*> -> JSONObject().put("t", "ss").put("v", JSONArray(value.map { it.toString() }))
+                else -> null
+            }
+            entry?.let { out.put(key.name, it) }
+        }
+        return JSONObject().put("app", "hadir").put("version", 1).put("settings", out).toString(2)
+    }
+
+    /** Replaces all settings with the ones in a backup file. Returns how many were restored. */
+    suspend fun importJson(json: String): Int {
+        val root = JSONObject(json)
+        require(root.optString("app") == "hadir") { "Not a Hadir backup" }
+        val src = root.getJSONObject("settings")
+        var n = 0
+        context.settingsStore.edit { p ->
+            p.clear()
+            src.keys().forEach { name ->
+                val e = src.getJSONObject(name)
+                when (e.getString("t")) {
+                    "b" -> p[booleanPreferencesKey(name)] = e.getBoolean("v")
+                    "i" -> p[intPreferencesKey(name)] = e.getInt("v")
+                    "l" -> p[longPreferencesKey(name)] = e.getLong("v")
+                    "d" -> p[doublePreferencesKey(name)] = e.getDouble("v")
+                    "f" -> p[floatPreferencesKey(name)] = e.getDouble("v").toFloat()
+                    "s" -> p[stringPreferencesKey(name)] = e.getString("v")
+                    "ss" -> {
+                        val arr = e.getJSONArray("v")
+                        p[stringSetPreferencesKey(name)] = (0 until arr.length()).map { arr.getString(it) }.toSet()
+                    }
+                    else -> return@forEach
+                }
+                n++
+            }
+        }
+        return n
+    }
+
     private fun Preferences.toSettings(): AppSettings {
         val d = AppSettings()
         val lat = this[K.lat]
@@ -285,6 +356,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             readerEnabled = this[K.readerOn] ?: true,
             readers = this[K.readers].orEmpty().mapNotNull { SavedReader.decode(it) }.sortedBy { it.name },
             readerThresholdDbm = this[K.readerThreshold] ?: -70,
+            places = OfficePlaces(
+                reader = GeoPoint.decode(this[K.placeReader]),
+                desk = GeoPoint.decode(this[K.placeDesk]),
+                door = GeoPoint.decode(this[K.placeDoor]),
+            ),
         )
     }
 }

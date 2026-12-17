@@ -43,6 +43,8 @@ import ma.qallidi.hadir.ui.screens.calendar.CalendarRoute
 import ma.qallidi.hadir.ui.screens.compare.CompareRoute
 import ma.qallidi.hadir.ui.screens.export.ExportRoute
 import ma.qallidi.hadir.ui.screens.history.HistoryRoute
+import ma.qallidi.hadir.ui.screens.settings.BadgeRoute
+import ma.qallidi.hadir.ui.screens.settings.PrivacyRoute
 import ma.qallidi.hadir.ui.screens.settings.SettingsRoute
 import ma.qallidi.hadir.ui.screens.today.TodayRoute
 import ma.qallidi.hadir.domain.model.Weather
@@ -74,6 +76,7 @@ fun HadirNavHost(sky: Weather?, dark: Boolean, quickFix: Boolean, onQuickFixHand
     }
     val current = when (val r = entry?.destination?.route ?: "today") {
         "export", "compare" -> "history"
+        "badge", "privacy" -> "settings"
         else -> r
     }
 
@@ -96,7 +99,11 @@ fun HadirNavHost(sky: Weather?, dark: Boolean, quickFix: Boolean, onQuickFixHand
                 }
                 composable("export") { ExportRoute(onBack = { nav.popBackStack() }) }
                 composable("compare") { CompareRoute(onBack = { nav.popBackStack() }) }
-                composable("settings") { SettingsRoute() }
+                composable("settings") {
+                    SettingsRoute(onOpenBadge = { nav.navigate("badge") }, onOpenPrivacy = { nav.navigate("privacy") })
+                }
+                composable("badge") { BadgeRoute(onBack = { nav.popBackStack() }) }
+                composable("privacy") { PrivacyRoute(onBack = { nav.popBackStack() }) }
             }
             PillNav(current) { route ->
                 nav.navigate(route) {
@@ -112,10 +119,11 @@ fun HadirNavHost(sky: Weather?, dark: Boolean, quickFix: Boolean, onQuickFixHand
 @Composable
 private fun PillNav(current: String, onSelect: (String) -> Unit) {
     val c = Hadir.colors
+    val screen = ma.qallidi.hadir.ui.components.rememberScreenSpec()
     Row(
         Modifier
             .navigationBarsPadding()
-            .padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 14.dp)
+            .padding(start = screen.gutter, end = screen.gutter, top = 6.dp, bottom = if (screen.compact) 10.dp else 14.dp)
             .fillMaxWidth()
             .clip(CircleShape)
             .background(c.navPill)
@@ -132,13 +140,13 @@ private fun PillNav(current: String, onSelect: (String) -> Unit) {
                     .background(if (on) c.inside else Color.Transparent)
                     .clickable { onSelect(t.route) }
                     .semantics { contentDescription = t.label }
-                    .padding(horizontal = if (on) 18.dp else 14.dp),
+                    .padding(horizontal = if (on) (if (screen.compact) 14.dp else 18.dp) else (if (screen.compact) 10.dp else 14.dp)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(t.icon, contentDescription = null, tint = if (on) Color.White else c.navInk, modifier = Modifier.size(20.dp))
                 if (on) {
                     Spacer(Modifier.width(8.dp))
-                    Text(t.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(t.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
             }
         }

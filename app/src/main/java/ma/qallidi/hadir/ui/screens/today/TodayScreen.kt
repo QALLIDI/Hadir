@@ -62,6 +62,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ma.qallidi.hadir.ui.components.rememberScreenSpec
+import ma.qallidi.hadir.ui.components.FitText
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -130,12 +134,15 @@ fun TodayScreen(
         }
     }
 
+    val screen = rememberScreenSpec()
+    // Ring scales with the screen (≈36% of the width), bounded so it stays readable.
+    val ring = (screen.widthDp * 0.34f).coerceIn(108f, 150f)
     Column(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = screen.gutter, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -145,6 +152,8 @@ fun TodayScreen(
                         (state.weather?.temperatureC?.let { "  ·  $it°" } ?: ""),
                     color = c.ink2,
                     fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text("Today", style = MaterialTheme.typography.headlineLarge, color = c.ink)
             }
@@ -165,35 +174,39 @@ fun TodayScreen(
 
         // Ring + remaining
         GlassCard {
-            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                Box(Modifier.size(136.dp), contentAlignment = Alignment.Center) {
+            Row(
+                Modifier.padding(if (screen.compact) 14.dp else 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (screen.compact) 12.dp else 18.dp),
+            ) {
+                Box(Modifier.size(ring.dp), contentAlignment = Alignment.Center) {
                     val pct = (s.inside.seconds.toFloat() / state.rules.dailyTarget.seconds).coerceIn(0f, 1f)
                     val track = c.track
                     val blue = c.inside
-                    Canvas(Modifier.size(136.dp)) {
-                        val stroke = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                    Canvas(Modifier.size(ring.dp)) {
+                        val stroke = Stroke(width = (ring * 0.085f).dp.toPx(), cap = StrokeCap.Round)
                         drawArc(track, 0f, 360f, false, style = stroke)
                         drawArc(blue, -90f, 360f * pct, false, style = stroke)
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(DurationFormatter.hoursMinutes(s.inside), style = NumberStyle, fontSize = 30.sp, color = c.ink)
-                        Text("of ${DurationFormatter.hoursMinutes(state.rules.dailyTarget)}", fontSize = 12.sp, color = c.muted)
+                    Column(Modifier.width((ring * 0.68f).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        FitText(DurationFormatter.hoursMinutes(s.inside), fontSize = (ring * 0.22f).sp, style = NumberStyle, color = c.ink)
+                        FitText("of ${DurationFormatter.hoursMinutes(state.rules.dailyTarget)}", fontSize = 12.sp, color = c.muted)
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (screen.compact) 6.dp else 10.dp)) {
                     Label("Remaining")
-                    Text(DurationFormatter.hoursMinutes(s.remaining), style = NumberStyle, fontSize = 20.sp, color = c.ink)
+                    FitText(DurationFormatter.hoursMinutes(s.remaining), fontSize = 20.sp, style = NumberStyle, color = c.ink)
                     Label(if (s.lunchIncludedInDoneAt) "Day done at (incl. lunch)" else "Day done at")
-                    Text(s.doneAt?.let(fmt) ?: if (s.remaining.isZero) "Done" else "—", style = NumberStyle, fontSize = 20.sp, color = c.insideText)
+                    FitText(s.doneAt?.let(fmt) ?: if (s.remaining.isZero) "Done" else "—", fontSize = 20.sp, style = NumberStyle, color = c.insideText)
                 }
             }
         }
 
         // Tiles
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(if (screen.compact) 8.dp else 10.dp)) {
             Tile("Inside", DurationFormatter.hoursMinutes(s.inside), c.insideText, Modifier.weight(1f))
             Tile("Outside", DurationFormatter.hoursMinutes(s.outside), c.outsideText, Modifier.weight(1f))
-            Tile("Lunch", "${s.lunch?.duration?.toMinutes() ?: 0} / ${state.rules.lunchLimit.toMinutes()}m", c.ink, Modifier.weight(1f))
+            Tile("Lunch", "${s.lunch?.duration?.toMinutes() ?: 0}/${state.rules.lunchLimit.toMinutes()}m", c.ink, Modifier.weight(1f))
         }
 
         // Timeline
@@ -287,6 +300,7 @@ private fun StatusCard(state: TodayUiState, fmt: (Instant) -> String) {
                     Text(
                         if (inside) "In the building" else if (lunchOpen) "Out for lunch" else "Outside",
                         fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = c.ink,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     val detail = buildString {
                         append(if (inside) "Since ${fmt(since)}" else "Left at ${fmt(since)}")
@@ -296,12 +310,13 @@ private fun StatusCard(state: TodayUiState, fmt: (Instant) -> String) {
                             append(if (left.isNegative) " · ${left.abs().toMinutes()} min over" else " · ${left.toMinutes()} min left")
                         }
                     }
-                    Text(detail, fontSize = 12.sp, color = c.ink2)
+                    Text(detail, fontSize = 12.sp, color = c.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                Text(
+                FitText(
                     DurationFormatter.clock(elapsed),
-                    style = NumberStyle, fontSize = 20.sp,
+                    fontSize = 20.sp, style = NumberStyle,
                     color = if (inside) c.insideText else c.outsideText,
+                    modifier = Modifier.widthIn(max = 110.dp),
                 )
             }
         }
@@ -342,14 +357,18 @@ private fun TimelineRow(e: PresenceEvent, fmt: (Instant) -> String) {
         Column(Modifier.weight(1f)) {
             Text(
                 (if (e.direction == Direction.IN) "Entered building" else "Left building") + if (e.manual) " · manual" else "",
-                fontSize = 14.sp, color = c.ink,
+                fontSize = 14.sp, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             val sub = when {
                 e.badgeAt != null -> "Badged with STid · ${fmt(e.badgeAt)}"
                 e.manual -> e.reason ?: "Manual fix"
                 else -> "No badge"
             }
-            Text(sub + " · " + e.sources.joinToString(" + ") { it.label() }, fontSize = 12.sp, color = if (e.badgeAt == null && !e.manual) c.outsideText else c.muted)
+            Text(
+                sub + " · " + e.sources.joinToString(" + ") { it.label() },
+                fontSize = 12.sp, color = if (e.badgeAt == null && !e.manual) c.outsideText else c.muted,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
         }
         Text(fmt(e.at), style = NumberStyle, fontSize = 14.sp, color = c.ink)
     }
@@ -496,10 +515,10 @@ private fun GlassCard(content: @Composable () -> Unit) {
 
 @Composable
 private fun Tile(label: String, value: String, color: Color, modifier: Modifier) {
-    Box(modifier.clip(RoundedCornerShape(18.dp)).background(Hadir.colors.surface).padding(12.dp)) {
+    Box(modifier.clip(RoundedCornerShape(18.dp)).background(Hadir.colors.surface).padding(horizontal = 10.dp, vertical = 12.dp)) {
         Column {
-            Label(label)
-            Text(value, style = NumberStyle, fontSize = 18.sp, color = color)
+            FitText(label, fontSize = 12.sp, color = Hadir.colors.muted)
+            FitText(value, fontSize = 18.sp, style = NumberStyle, color = color)
         }
     }
 }

@@ -35,12 +35,15 @@ class HistoryRepository @Inject constructor(
     }
 
     fun observe(from: LocalDate, to: LocalDate): Flow<List<DayRecord>> =
-        combine(presence.observeRange(from, to), calendar.context, settings.settings, minuteTicker) { events, ctx, s, now ->
-            build(from, to, events, ctx, s.rules(), now)
+        combine(presence.observeRange(from, to), calendar.context, settings.settings, minuteTicker, presence.firstDay) { events, ctx, s, now, first ->
+            build(from, to, events, ctx, s.rules(), now, first)
         }
 
     suspend fun load(from: LocalDate, to: LocalDate): List<DayRecord> =
-        build(from, to, presence.eventsBetween(from, to), calendar.currentContext(), settings.current().rules(), clock.instant())
+        build(
+            from, to, presence.eventsBetween(from, to), calendar.currentContext(), settings.current().rules(), clock.instant(),
+            presence.firstDay.first(),
+        )
 
     private fun build(
         from: LocalDate,
@@ -49,6 +52,7 @@ class HistoryRepository @Inject constructor(
         ctx: CalendarContext,
         base: WorkRules,
         now: Instant,
+        firstDay: LocalDate?,
     ): List<DayRecord> {
         val today = now.atZone(zone).toLocalDate()
         val byDay = events.groupBy { it.at.atZone(zone).toLocalDate() }
@@ -56,7 +60,11 @@ class HistoryRepository @Inject constructor(
         if (last.isBefore(from)) return emptyList()
         return generateSequence(from) { it.plusDays(1) }
             .takeWhile { !it.isAfter(last) }
-            .map { day -> DayPlanner.record(ctx.plan(day), byDay[day].orEmpty(), now, zone, base) }
+            .map { day ->
+                val r = DayPlanner.record(ctx.plan(day), byDay[day].orEmpty(), now, zone, base)
+                // Days before the first ever event were before Hadir: not tracked, not owed.
+                if (firstDay == null || day.isBefore(firstDay)) r.copy(tracked = false) else r
+            }
             .toList()
     }
 }

@@ -77,7 +77,7 @@ object DayPlanner {
     }
 
     fun totals(days: List<DayRecord>): PeriodTotals {
-        val work = days.filter { it.plan.type == DayType.WORK }
+        val work = days.filter { it.plan.type == DayType.WORK && it.tracked }
         val present = days.filter { it.insideMinutes > 0 }
         val lunches = present.mapNotNull { it.lunchMinutes }
         return PeriodTotals(

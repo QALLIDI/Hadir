@@ -7,7 +7,7 @@ Personal Android app that tracks time inside and outside the office building, de
 
 ## Get the APK
 
-**Easiest:** open [Releases](https://github.com/QALLIDI/Hadir/releases) on your phone.
+**Easiest:** open [Releases](https://github.com/QALLIDI/Hadir/releases) on your phone. Each release has two APKs: `Hadir-x.apk` (the real app) and `Hadir-TEST-x.apk` (a separate **Hadir Test** app with test buttons, installs next to the real one and has its own data).
 
 - **latest** (pre-release) is rebuilt on every push to `main`.
 - Tags like `v0.3.0` make a normal release: `git tag v0.3.0 && git push origin v0.3.0`.
@@ -27,13 +27,21 @@ Open the run in the **Actions** tab, scroll to **Artifacts** and download `hadir
 
 **Badge detection** (this commit)
 
+- New logo: Logo F "Clock check" (app icon and notification icon).
+
+- Screens match the design: Settings › **Badge & detection** (reader, exact positions, Wi-Fi, recent badges) and Settings › **Privacy & backup** (save/restore settings) are now their own screens.
+
+- Exact positions (Settings › Badge): badge reader, desk, company door. After each badge Hadir checks where you went (desk = entry, door = exit), fixes a wrong entry/exit and ignores walking past the reader. The office zone is centred on the desk.
+
+- Settings survive a reinstall: automatic copy in Downloads/Hadir/hadir-settings.json, Settings › Backup to save/restore, and Google backup for settings + history.
+
 - Day finished: leaving after reaching your target ends the day: no running timer (app, notification, widget), and the time after you left no longer counts as outside.
 
 - Main signal: STid's "Successful identification : ATTIJARIWAFAv1" panel, read by Hadir's accessibility service (STid app only; Setup › See STid badges).
 
 - STid Mobile ID only vibrates when you badge (no notification), so Hadir now notices the office STid reader over Bluetooth: being right next to it counts as a badge.
 - Settings › Badge › **Find my reader**: stand at the entrance reader, pick the strongest device. Sensitivity slider (dBm).
-- A reader badge only confirms an entry/exit seen by GPS or Wi-Fi (just before or after it); walking past the reader inside never flips you outside.
+- A reader badge records the entry/exit by itself (no GPS needed); GPS or Wi-Fi within 5 minutes just add to the same event.
 - STid's permanent "Bluetooth enabled" notification (shown when the STid app is opened) is ignored, so it's never counted as a badge.
 - Fixes: profile photo row layout, moon position.
 

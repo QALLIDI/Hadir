@@ -44,6 +44,7 @@ import ma.qallidi.hadir.domain.model.DayRecord
 import ma.qallidi.hadir.domain.model.DayType
 import ma.qallidi.hadir.domain.model.RamadanPeriod
 import ma.qallidi.hadir.evidence.label
+import ma.qallidi.hadir.ui.components.FitText
 import ma.qallidi.hadir.ui.components.HadirCard
 import ma.qallidi.hadir.ui.components.HadirScreen
 import ma.qallidi.hadir.ui.components.SectionTitle
@@ -174,11 +175,11 @@ private fun DayCell(plan: DayPlan, record: DayRecord?, isToday: Boolean, onClick
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text("${plan.date.dayOfMonth}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (plan.type == DayType.OFF) c.muted else c.ink)
+        FitText("${plan.date.dayOfMonth}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (plan.type == DayType.OFF) c.muted else c.ink)
         if (worked != null) {
-            Text(hm(worked.insideMinutes), style = NumberStyle, fontSize = 9.sp, color = c.ink2)
+            FitText(hm(worked.insideMinutes), fontSize = 9.sp, minFontSize = 7.sp, style = NumberStyle, color = c.ink2)
         } else if (plan.type != DayType.WORK && plan.type != DayType.OFF) {
-            Text(plan.type.label().take(4), fontSize = 9.sp, color = c.ink2)
+            FitText(plan.type.label().take(4), fontSize = 9.sp, minFontSize = 7.sp, color = c.ink2)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             if (plan.ramadan) Box(Modifier.size(5.dp).clip(CircleShape).background(c.gold))

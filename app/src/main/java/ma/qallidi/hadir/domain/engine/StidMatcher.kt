@@ -33,7 +33,10 @@ data class StidRules(
 }
 
 enum class StidVerdict {
-    BADGE, FAILED, OTHER_APP, ONGOING_IGNORED, DUPLICATE, NO_MATCH;
+    BADGE, FAILED, OTHER_APP, ONGOING_IGNORED, DUPLICATE, NO_MATCH,
+
+    /** Not a badge: a note in the badge log (e.g. the position check after a badge). */
+    INFO;
 
     val isBadge get() = this == BADGE
 }

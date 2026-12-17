@@ -1,12 +1,6 @@
 package ma.qallidi.hadir.domain.engine
 
-import ma.qallidi.hadir.domain.model.Direction
-import ma.qallidi.hadir.domain.model.PresenceEvent
-import ma.qallidi.hadir.domain.model.SignalSource
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
@@ -40,16 +34,5 @@ class ReaderProximityTest {
 
     @Test fun `quick flicker near the reader does not double badge`() {
         assertEquals(listOf(0L), run(0L to -60, 30L to -80, 60L to -62))
-    }
-
-    @Test fun `reader badge confirms a nearby event but never creates one`() {
-        val exit = PresenceEvent(direction = Direction.OUT, at = at(120), sources = setOf(SignalSource.GEOFENCE))
-        val inEv = PresenceEvent(direction = Direction.IN, at = at(-3600), sources = setOf(SignalSource.GEOFENCE))
-        assertEquals(exit, ReaderProximity.eventToConfirm(listOf(inEv, exit), at(0)))
-        assertNull(ReaderProximity.eventToConfirm(listOf(inEv), at(0)))
-        val confirmed = ReaderProximity.confirmed(exit, at(0))
-        assertEquals(at(0), confirmed.badgeAt)
-        assertTrue(SignalSource.STID in confirmed.sources)
-        assertFalse(SignalSource.STID in exit.sources)
     }
 }

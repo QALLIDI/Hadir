@@ -35,9 +35,15 @@ android {
 
     buildTypes {
         debug {
+            // Test version: separate app ("Hadir Test") next to the real one, with the test buttons,
+            // so testing never touches your real history or settings.
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
+            manifestPlaceholders["appLabel"] = "Hadir Test"
             if (keystorePath != null) signingConfig = signingConfigs.getByName("hadir")
         }
         release {
+            manifestPlaceholders["appLabel"] = "Hadir"
             // Production build: R8 shrinks and optimises code and drops unused resources.
             isMinifyEnabled = true
             isShrinkResources = true

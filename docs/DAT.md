@@ -388,3 +388,31 @@ including a GPS/Wi-Fi event that arrives up to 5 min later; it never creates or 
 (no system notification). Hadir now reads that line with an accessibility service limited to STid's package
 (`StidScreenService`, `StidScreenMatcher`, tested): one badge per panel, duplicates within 20 s ignored; the card number
 on the screen is never stored. This is the primary badge signal; the Bluetooth reader stays as an optional backup.
+
+**Update (17 Dec):** a reader badge now records the entry/exit by itself, like any STid badge (fusion: attach to an
+un-badged event within 5 min, otherwise switch inside/outside). GPS/Wi-Fi are no longer needed to approve it.
+
+**Update (17 Dec, field test):** the reader is visible (`ARCblue`, about −62 dBm at the door). STid notifications are
+never badges, so the notification listener is no longer registered (no failure words, no package field, no Setup step).
+Badges come from the reader and from the "Successful identification" screen.
+
+**Update (17 Dec): keeping settings across reinstall.** Updates keep all data as long as every APK is signed with the
+same key (GitHub secrets). For uninstall/reinstall: (1) `SettingsBackup` writes Downloads/Hadir/hadir-settings.json after
+every settings change (all DataStore keys, type-tagged JSON) and Settings › Backup can save/restore it via the system file
+picker; (2) `allowBackup` is now on, limited by `data_extraction_rules.xml` to settings, profile photo and the database
+(Google backup is end-to-end encrypted with the screen lock).
+
+**Update (17 Dec): exact positions.** The user saves three spots (STid reader, desk, company door after the reader) with
+"I'm here" (best of 4 fixes). Saving the desk re-centres the office geofence on it. ~45 s after every badge an exact alarm
+runs `PositionChecker`: one high-accuracy fix, `OfficePositions.direction` (pure, tested): nearer the desk by a clear
+margin = IN, nearer the door = OUT, otherwise unknown. `applyPositionDirection` then confirms the badge's event, corrects its
+direction, or deletes it as a walk-past (same side as before), each with an audit revision; events also backed by GPS/Wi-Fi
+are never overruled. Desk and door are 20–50 m apart, close to indoor GPS error, so unclear fixes change nothing.
+
+**Update (17 Dec): responsive pass (Honor X8a, Android 14, ~392 dp, large system font).** `ScreenSpec` (width + font scale →
+compact gutters/spacing), `FitText` (one line, shrinks instead of wrapping) for every number and tile label, Today ring sized
+from the screen width, ellipsis on timeline/status texts, keyboard-aware screens (`imePadding`), tighter nav pill when compact.
+
+**Update (17 Dec): logo.** The chosen logo is now **Logo F "Clock check"**: white clock ring with 12 ticks and a check
+mark on a blue → violet → pink gradient (#4C6FFF → #8F7BFF → #F29BD4). Launcher icon (adaptive, with monochrome for themed
+icons) and the status-bar icon use it.

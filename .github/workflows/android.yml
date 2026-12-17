@@ -68,8 +68,10 @@ jobs:
       # Production APK: release build type (R8, not debuggable, no test tools), signed with the Hadir key.
       - name: Build release APK
         run: |
-          gradle --no-daemon assembleRelease
+          gradle --no-daemon assembleRelease assembleDebug
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Hadir-$HADIR_VERSION.apk"
+          # Test version: separate "Hadir Test" app with test buttons; installs next to the real one.
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/Hadir-TEST-$HADIR_VERSION.apk"
 
       - name: Upload test and lint reports
         if: always()
@@ -86,7 +88,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: hadir-${{ env.HADIR_VERSION }}
-          path: ${{ runner.temp }}/Hadir-${{ env.HADIR_VERSION }}.apk
+          path: |
+            ${{ runner.temp }}/Hadir-${{ env.HADIR_VERSION }}.apk
+            ${{ runner.temp }}/Hadir-TEST-${{ env.HADIR_VERSION }}.apk
           if-no-files-found: error
 
       # Tag vX.Y.Z -> a normal release. Push to main -> the "latest" pre-release is replaced,
@@ -97,13 +101,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK="$RUNNER_TEMP/Hadir-$HADIR_VERSION.apk"
+          TEST_APK="$RUNNER_TEMP/Hadir-TEST-$HADIR_VERSION.apk"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            gh release create "$GITHUB_REF_NAME" "$APK" \
+            gh release create "$GITHUB_REF_NAME" "$APK" "$TEST_APK" \
               --title "Hadir $GITHUB_REF_NAME" --generate-notes --verify-tag
           else
             gh release delete latest --yes --cleanup-tag || true
             git push origin ":refs/tags/latest" 2>/dev/null || true
-            gh release create latest "$APK" --prerelease --target "$GITHUB_SHA" \
+            gh release create latest "$APK" "$TEST_APK" --prerelease --target "$GITHUB_SHA" \
               --title "Hadir latest build (0.${GITHUB_RUN_NUMBER}-dev)" \
-              --notes "Automatic production build of \`main\` at ${GITHUB_SHA::7}. Download the APK below and install it on your phone."
+              --notes "Automatic production build of \`main\` at ${GITHUB_SHA::7}. Hadir-x.apk is the real app. Hadir-TEST-x.apk is a separate test app, Hadir Test, with test buttons."
           fi

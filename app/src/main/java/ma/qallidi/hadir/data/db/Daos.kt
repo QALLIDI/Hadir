@@ -28,6 +28,9 @@ interface PresenceEventDao {
     @Query("SELECT * FROM presence_event WHERE day = :day ORDER BY atUtc")
     suspend fun getDay(day: String): List<PresenceEventEntity>
 
+    @Query("SELECT MIN(day) FROM presence_event")
+    fun observeFirstDay(): Flow<String?>
+
     /** ISO day strings sort like dates, so BETWEEN works. */
     @Query("SELECT * FROM presence_event WHERE day BETWEEN :from AND :to ORDER BY atUtc")
     fun observeRange(from: String, to: String): Flow<List<PresenceEventEntity>>

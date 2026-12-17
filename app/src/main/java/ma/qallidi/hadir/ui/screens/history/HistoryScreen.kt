@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ma.qallidi.hadir.domain.model.DayRecord
 import ma.qallidi.hadir.domain.model.DayType
 import ma.qallidi.hadir.evidence.label
+import ma.qallidi.hadir.ui.components.FitText
 import ma.qallidi.hadir.ui.components.HadirCard
 import ma.qallidi.hadir.ui.components.HadirScreen
 import ma.qallidi.hadir.ui.components.StatRow
@@ -126,16 +127,14 @@ private fun HistoryScreen(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = onExport,
-                modifier = Modifier.weight(1f).height(48.dp),
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = c.button, contentColor = c.buttonInk),
-            ) { Text("Export evidence", fontWeight = FontWeight.SemiBold) }
-            OutlinedButton(onClick = onCompare, modifier = Modifier.weight(1f).height(48.dp), shape = CircleShape) {
-                Text("Compare with HR", color = c.ink)
-            }
+        Button(
+            onClick = onExport,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(containerColor = c.button, contentColor = c.buttonInk),
+        ) { Text("Export evidence (PDF / CSV)", fontWeight = FontWeight.SemiBold, maxLines = 1) }
+        OutlinedButton(onClick = onCompare, modifier = Modifier.fillMaxWidth().height(50.dp), shape = CircleShape) {
+            Text("Compare with HR report", color = c.ink, maxLines = 1)
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -188,8 +187,8 @@ private fun Bars(days: List<DayRecord>, modifier: Modifier) {
 private fun DayRow(d: DayRecord) {
     val c = Hadir.colors
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.width(64.dp)) {
-            Text(d.date.format(ROW_DAY), color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Column(Modifier.width(72.dp)) {
+            FitText(d.date.format(ROW_DAY), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
             if (d.plan.type != DayType.WORK || d.plan.ramadan) {
                 Text(if (d.plan.ramadan && d.plan.type == DayType.WORK) "Ramadan" else d.plan.type.label(), fontSize = 11.sp, color = c.insideText)
             }
@@ -206,7 +205,9 @@ private fun DayRow(d: DayRecord) {
             ).joinToString(" · ")
             if (extra.isNotEmpty()) Text(extra, fontSize = 11.sp, color = c.muted)
         }
-        Column(horizontalAlignment = Alignment.End) {
+        if (!d.tracked) {
+            Text("not tracked", fontSize = 12.sp, color = c.muted)
+        } else Column(horizontalAlignment = Alignment.End) {
             Text(hm(d.insideMinutes), style = NumberStyle, color = c.ink, fontSize = 14.sp)
             if (d.plan.type == DayType.WORK && d.events > 0) {
                 Text(signedHm(d.balanceMinutes), style = NumberStyle, fontSize = 12.sp,

@@ -28,7 +28,7 @@ The APK for the phone comes from GitHub Actions: Actions tab → latest run → 
 2. **Time:** store `Instant` (UTC millis). Day boundaries and display use `ZoneId.of("Africa/Casablanca")` via `java.time`. **Never hardcode an offset.** Inject `java.time.Clock`; no `System.currentTimeMillis()` / `Instant.now()` in domain code.
 3. **Append-only evidence:** `raw_signal` rows are never updated or deleted. Manual changes to `presence_event` set `is_manual = true`, keep reason + note, and write a `presence_event_revision`.
 4. **Domain is pure Kotlin** (`domain/`): no Android imports, fully unit-tested. Android APIs live in `signals/`, `alerts/`, `data/`, `widget/`, `tile/`, `ui/`.
-5. **Privacy:** no analytics, no crash reporting SDKs, no network except Google Drive backup. `allowBackup="false"`. Never log personal data (locations, SSIDs, notification text) in release builds.
+5. **Privacy:** no analytics, no crash reporting SDKs, no network except Google Drive backup and Open-Meteo weather. `allowBackup="true"` limited by `data_extraction_rules.xml` to settings, profile photo and the database (the user asked to keep them across reinstalls). Never log personal data (locations, SSIDs, notification text) in release builds.
 6. **Reliability:** every background registration (geofences, Wi-Fi callback, alarms) must be re-created on boot, app update and app start. Any new background feature gets a check in the daily health-check job.
 7. **No new dependency** without adding it to the version catalog **and** to the DAT's "Technical choices" table with the reason.
 8. Keep the DAT in sync: if you change architecture, the data model or a rule, update `docs/DAT.md` in the same change.
