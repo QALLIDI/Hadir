@@ -92,3 +92,4 @@ Open the folder in Android Studio (it creates the Gradle wrapper), or with Gradl
 ```bash
 gradle testDebugUnitTest assembleDebug
 ```
+Made by : QALLIDI MOHAMMEED AMINE & Claude Pro - 2026
