@@ -20,7 +20,10 @@ sealed interface FusionChange {
  * Turns raw signals into presence events (DAT §4.1). Pure and deterministic.
  *
  * - A signal within [WorkRules.mergeWindow] of the last event in the same direction is merged into it.
- * - A badge with no direction attaches to the last un-badged event within the merge window;
+ * - The badge time is the real time. GPS, Wi-Fi and other signals only detect an entry or exit:
+ *   when a badge joins an event that was only detected, the event moves to the badge time.
+ * - A badge attaches to the last event that was only detected (no badge yet) if it comes within
+ *   [WorkRules.badgeConfirmWindow];
  *   otherwise it means IN when outside and OUT when inside.
  * - An exit followed by an entry within [WorkRules.flapThreshold] (no badge, not manual) is GPS drift:
  *   the exit is cancelled.
@@ -35,9 +38,12 @@ object FusionEngine {
         val withinMerge = last != null && !signal.at.isBefore(last.at) &&
             Duration.between(last.at, signal.at) <= rules.mergeWindow
 
-        if (isBadge && withinMerge && last!!.badgeAt == null) {
-            val after = last.copy(badgeAt = signal.at, sources = last.sources + signal.source)
-            return FusionChange.Merged(last, after)
+        val confirmsDetected = isBadge && last != null && last.badgeAt == null && !last.manual &&
+            !signal.at.isBefore(last.at) && Duration.between(last.at, signal.at) <= rules.badgeConfirmWindow
+        if (confirmsDetected) {
+            val detected = last!!
+            val after = detected.copy(at = signal.at, badgeAt = signal.at, sources = detected.sources + signal.source)
+            return FusionChange.Merged(detected, after)
         }
 
         val direction = when (signal.kind) {
@@ -47,7 +53,9 @@ object FusionEngine {
         }
 
         if (withinMerge && last!!.direction == direction) {
+            val firstBadge = isBadge && last.badgeAt == null
             val after = last.copy(
+                at = if (firstBadge) signal.at else last.at,
                 sources = last.sources + signal.source,
                 badgeAt = last.badgeAt ?: if (isBadge) signal.at else null,
             )

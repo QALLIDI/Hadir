@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ma.qallidi.hadir.data.prefs.AppSettings
 import ma.qallidi.hadir.data.prefs.SettingsRepository
+import ma.qallidi.hadir.data.repository.GameRepository
+import ma.qallidi.hadir.domain.game.GameState
 import ma.qallidi.hadir.data.repository.CalendarRepository
 import ma.qallidi.hadir.data.repository.HistoryRepository
 import ma.qallidi.hadir.domain.engine.DayPlanner
@@ -37,6 +39,7 @@ data class CalendarUiState(
     val totals: PeriodTotals,
     val ramadan: RamadanPeriod?,
     val settings: AppSettings,
+    val game: GameState = GameState.EMPTY,
 )
 
 @HiltViewModel
@@ -44,6 +47,7 @@ class CalendarViewModel @Inject constructor(
     private val calendar: CalendarRepository,
     private val history: HistoryRepository,
     private val settings: SettingsRepository,
+    private val game: GameRepository,
     clock: Clock,
     zone: ZoneId,
 ) : ViewModel() {
@@ -53,7 +57,7 @@ class CalendarViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<CalendarUiState> = month.flatMapLatest { m ->
-        combine(calendar.context, history.observe(m.atDay(1), m.atEndOfMonth()), settings.settings) { ctx, records, s ->
+        combine(calendar.context, history.observe(m.atDay(1), m.atEndOfMonth()), settings.settings, game.state) { ctx, records, s, g ->
             CalendarUiState(
                 month = m,
                 today = today,
@@ -62,6 +66,7 @@ class CalendarViewModel @Inject constructor(
                 totals = DayPlanner.totals(records),
                 ramadan = ctx.ramadan(m.year),
                 settings = s,
+                game = g,
             )
         }
     }.stateIn(

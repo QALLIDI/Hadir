@@ -53,6 +53,16 @@ data class DayRecord(
     val missingExit: Boolean,
     /** False for days before Hadir was installed: they don't count in targets or balance. */
     val tracked: Boolean = true,
+    /** v2 game: the first entry of the day was a real badge (not GPS only, not manual). */
+    val firstInBadged: Boolean = false,
+    /** v2 game: every entry and exit of the day has a badge and none is manual. */
+    val allBadged: Boolean = false,
+    /** The day is over: left after the target, ended with "Finish the day", or a past day with a recorded exit. */
+    val finished: Boolean = false,
+    /** Ended early with "Finish the day" before reaching the target. */
+    val endedEarly: Boolean = false,
+    /** Lunch limit of this day, in minutes (v2 game "Lunch kept"). */
+    val lunchLimitMinutes: Int = 30,
 ) {
     val date: LocalDate get() = plan.date
 

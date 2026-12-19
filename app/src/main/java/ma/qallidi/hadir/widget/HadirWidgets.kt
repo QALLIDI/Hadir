@@ -30,75 +30,78 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import ma.qallidi.hadir.MainActivity
-import java.time.format.DateTimeFormatter
+import ma.qallidi.hadir.i18n.Formats
 
-private val HM = DateTimeFormatter.ofPattern("HH:mm")
-private val Bg = Color(0xF0111318)
-private val Ink = ColorProvider(Color(0xFFF4F6FB))
-private val Muted = ColorProvider(Color(0xFF9AA3B2))
-private val Blue = ColorProvider(Color(0xFF9DB4FF))
-private val Orange = ColorProvider(Color(0xFFFFB47A))
-private val Gold = ColorProvider(Color(0xFFE9B949))
+private val Bg = Color(0xF21A1923)
+private val Ink = ColorProvider(Color(0xFFFBF6EE))
+private val Muted = ColorProvider(Color(0xFFA9A3AE))
+private val Gold = ColorProvider(Color(0xFFF7B32B))
+private val GoldLight = ColorProvider(Color(0xFFFFC94D))
+private val Coral = ColorProvider(Color(0xFFF2735C))
+private val OnGold = ColorProvider(Color(0xFF1A1206))
 
-private fun hm(m: Int) = "${m / 60}h${(kotlin.math.abs(m) % 60).toString().padStart(2, '0')}"
-private fun signed(m: Int) = (if (m < 0) "−" else "+") + hm(kotlin.math.abs(m))
+private fun t(x: java.time.LocalTime?) = x?.let { Formats.time(it) } ?: "—"
 
 @Composable
-private fun Frame(content: @Composable () -> Unit) {
+private fun Frame(bg: Color = Bg, content: @Composable () -> Unit) {
     Column(
         GlanceModifier
             .fillMaxSize()
-            .background(Bg)
-            .cornerRadius(22.dp)
+            .background(bg)
+            .cornerRadius(24.dp)
             .padding(14.dp)
             .clickable(actionStartActivity<MainActivity>()),
     ) { content() }
 }
 
-/** Large: status, worked vs target, progress, lunch, done at. */
+/** Large: status, worked vs target, progress, lunch, done at and the streak (v2). */
 class StatusWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = WidgetData.load(context)
+        val s = d.strings
+        fun hm(m: Int) = Formats.hm(s.lang, m)
         provideContent {
             Frame {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth()) {
-                    Text("Hadir", style = TextStyle(color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold))
-                    Spacer(GlanceModifier.width(8.dp))
                     Text(
                         when {
-                            !d.hasEvents -> d.dayLabel ?: "Not arrived yet"
-                            d.finished -> "Day finished · left ${d.since?.format(HM) ?: "—"}"
-                            d.inside -> "Inside since ${d.since?.format(HM) ?: "—"}"
-                            else -> "Outside since ${d.since?.format(HM) ?: "—"}"
+                            !d.hasEvents -> d.dayLabel ?: s.notArrived
+                            d.finished -> s.dayFinishedLeft(t(d.since))
+                            d.inside -> s.insideSince(t(d.since))
+                            else -> s.outsideSince(t(d.since))
                         },
-                        style = TextStyle(color = if (d.inside || d.finished) Blue else Orange, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                        style = TextStyle(color = if (d.inside || d.finished) GoldLight else Coral, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                        modifier = GlanceModifier.defaultWeight(),
                     )
+                    if (d.gameOn && d.streak > 0) {
+                        Text("★ ${d.streak}", style = TextStyle(color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                    }
                 }
-                Spacer(GlanceModifier.height(8.dp))
+                Spacer(GlanceModifier.height(6.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(hm(d.insideMinutes), style = TextStyle(color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold))
-                    if (d.targetMinutes > 0) Text("  of ${hm(d.targetMinutes)}", style = TextStyle(color = Muted, fontSize = 13.sp))
+                    if (d.targetMinutes > 0) Text("  " + s.ofTarget(hm(d.targetMinutes)), style = TextStyle(color = Muted, fontSize = 13.sp))
                 }
                 Spacer(GlanceModifier.height(8.dp))
                 LinearProgressIndicator(
                     progress = d.progress,
                     modifier = GlanceModifier.fillMaxWidth().height(6.dp),
-                    color = ColorProvider(Color(0xFF5B7CFA)),
+                    color = Gold,
                     backgroundColor = ColorProvider(Color(0x33FFFFFF)),
                 )
                 Spacer(GlanceModifier.height(8.dp))
                 Row(modifier = GlanceModifier.fillMaxWidth()) {
                     Text(
-                        d.lunchMinutes?.let { "Lunch $it/${d.lunchLimit} min" } ?: "No lunch yet",
+                        d.lunchMinutes?.let { "${s.lunch} " + s.lunchValue(it, d.lunchLimit) } ?: s.noLunchYet,
                         style = TextStyle(color = Muted, fontSize = 12.sp),
                         modifier = GlanceModifier.defaultWeight(),
                     )
                     Text(
                         when {
                             d.targetMinutes == 0 -> ""
-                            d.remainingMinutes == 0 -> "Done ✓"
-                            d.doneAt != null -> "Done at ${d.doneAt.format(HM)}"
-                            else -> "${hm(d.remainingMinutes)} left"
+                            d.remainingMinutes == 0 -> s.done
+                            d.doneAt != null -> "${s.doneAt} ${t(d.doneAt)}"
+                            else -> s.timeLeft(hm(d.remainingMinutes))
                         },
                         style = TextStyle(color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium),
                     )
@@ -112,38 +115,49 @@ class StatusWidget : GlanceAppWidget() {
 class TimeLeftWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = WidgetData.load(context)
+        val s = d.strings
         provideContent {
             Frame {
-                Text("Time left", style = TextStyle(color = Muted, fontSize = 12.sp))
+                Text(s.timeLeftTitle, style = TextStyle(color = Muted, fontSize = 12.sp))
                 Text(
                     when {
                         d.targetMinutes == 0 -> "—"
-                        d.remainingMinutes == 0 -> "Done"
-                        else -> hm(d.remainingMinutes)
+                        d.remainingMinutes == 0 -> s.done
+                        else -> Formats.hm(s.lang, d.remainingMinutes)
                     },
                     style = TextStyle(color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold),
                 )
                 Text(
-                    d.doneAt?.let { "until ${it.format(HM)}" } ?: (d.dayLabel ?: if (d.inside) "inside" else "outside"),
-                    style = TextStyle(color = if (d.inside) Blue else Orange, fontSize = 12.sp),
+                    d.doneAt?.let { s.until(t(it)) } ?: (d.dayLabel ?: if (d.inside) s.insideShort else s.outsideShort),
+                    style = TextStyle(color = if (d.inside) GoldLight else Coral, fontSize = 12.sp),
                 )
             }
         }
     }
 }
 
-/** Small: this month's balance. */
+/** Small: the streak in gold when the game is on, otherwise this month's balance. */
 class BalanceWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = WidgetData.load(context)
+        val s = d.strings
         provideContent {
-            Frame {
-                Text("Month balance", style = TextStyle(color = Muted, fontSize = 12.sp))
-                Text(
-                    signed(d.monthBalance),
-                    style = TextStyle(color = if (d.monthBalance < 0) Orange else Blue, fontSize = 26.sp, fontWeight = FontWeight.Bold),
-                )
-                Text("vs your targets", style = TextStyle(color = Muted, fontSize = 12.sp))
+            if (d.gameOn) {
+                Frame(bg = Color(0xFFF7B32B)) {
+                    Text("★", style = TextStyle(color = OnGold, fontSize = 22.sp, fontWeight = FontWeight.Bold))
+                    Text("${d.streak}", style = TextStyle(color = OnGold, fontSize = 34.sp, fontWeight = FontWeight.Bold))
+                    Text(s.daysUnit(d.streak) + " · " + s.streakWidget, style = TextStyle(color = OnGold, fontSize = 12.sp, fontWeight = FontWeight.Bold))
+                    Text(s.xpPlus(d.xpToday), style = TextStyle(color = OnGold, fontSize = 12.sp))
+                }
+            } else {
+                Frame {
+                    Text(s.monthBalance, style = TextStyle(color = Muted, fontSize = 12.sp))
+                    Text(
+                        Formats.signedHm(s.lang, d.monthBalance),
+                        style = TextStyle(color = if (d.monthBalance < 0) Coral else GoldLight, fontSize = 26.sp, fontWeight = FontWeight.Bold),
+                    )
+                    Text(s.vsTargets, style = TextStyle(color = Muted, fontSize = 12.sp))
+                }
             }
         }
     }

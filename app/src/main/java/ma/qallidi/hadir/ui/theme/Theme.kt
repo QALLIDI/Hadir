@@ -8,13 +8,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import ma.qallidi.hadir.i18n.Lang
+import ma.qallidi.hadir.i18n.Strings
+import ma.qallidi.hadir.i18n.StringsEn
+import ma.qallidi.hadir.i18n.strings
 
-/** Design tokens from DAT §9 (names match CLAUDE.md). No raw hex in screens. */
+/**
+ * Hadir v2 design tokens (DAT §9): gold, coral and ink. "inside" is the gold family (at the office, primary
+ * actions, XP), "outside" the coral family (outside, lunch, short days). No raw hex in screens.
+ */
 @Immutable
 data class HadirColors(
-    val sky: Brush,
+    val bg: Color,
+    val glowGold: Brush,
+    val glowCoral: Brush,
     val ink: Color,
     val ink2: Color,
     val muted: Color,
@@ -23,54 +35,89 @@ data class HadirColors(
     val line: Color,
     val border: Color,
     val track: Color,
-    val inside: Color = Color(0xFF5B7CFA),
+    /** Gold fill (on-target dots, active tab, primary buttons). Text on it uses [onGold]. */
+    val inside: Color,
     val insideText: Color,
-    val outside: Color = Color(0xFFFF9F43),
+    val outside: Color,
     val outsideText: Color,
     val insideContainer: Brush,
     val outsideContainer: Brush,
-    val gold: Color = Color(0xFFE9B949),
+    val gold: Color,
+    val onGold: Color,
+    val goldTint: Color,
+    val coralTint: Color,
+    val hero: Brush,
     val button: Color,
     val buttonInk: Color,
     val navPill: Color,
     val navInk: Color,
-)
-
-private val Light = HadirColors(
-    sky = Brush.verticalGradient(listOf(Color(0xFF9CC6F2), Color(0xFFD3E7FA), Color(0xFFF4F6FB))),
-    ink = Color(0xFF0E1116), ink2 = Color(0xFF2B3240), muted = Color(0xFF5F6675),
-    surface = Color(0xC7FFFFFF), card = Color(0xF2FFFFFF), line = Color(0x140F172A), border = Color(0x210F172A),
-    track = Color(0x170F172A), insideText = Color(0xFF3557D6), outsideText = Color(0xFFB45309),
-    insideContainer = Brush.linearGradient(listOf(Color(0xFFDCE6FF), Color(0xFFF0E4FF))),
-    outsideContainer = Brush.linearGradient(listOf(Color(0xFFFFE7D6), Color(0xFFFFE0EC))),
-    button = Color(0xFF0E1116), buttonInk = Color.White, navPill = Color(0xFF111318), navInk = Color(0x9EFFFFFF),
+    val dashed: Color,
 )
 
 private val Dark = HadirColors(
-    sky = Brush.verticalGradient(listOf(Color(0xFF16205A), Color(0xFF0F1536), Color(0xFF0B0D14))),
-    ink = Color(0xFFF4F6FB), ink2 = Color(0xFFCBD2DE), muted = Color(0xFF9AA3B2),
-    surface = Color(0x12FFFFFF), card = Color(0xEB1C1F2A), line = Color(0x14FFFFFF), border = Color(0x24FFFFFF),
-    track = Color(0x1AFFFFFF), insideText = Color(0xFF9DB4FF), outsideText = Color(0xFFFFB47A),
-    insideContainer = Brush.linearGradient(listOf(Color(0x4D5B7CFA), Color(0x2EBE78FF))),
-    outsideContainer = Brush.linearGradient(listOf(Color(0x42FF9F43), Color(0x29FF6EA0))),
-    button = Color.White, buttonInk = Color(0xFF0B0D14), navPill = Color(0xF51E212C), navInk = Color(0x99FFFFFF),
+    bg = Color(0xFF0E0D16),
+    glowGold = Brush.radialGradient(listOf(Color(0x33F7B32B), Color.Transparent), center = Offset(0f, 0f), radius = 1100f),
+    glowCoral = Brush.radialGradient(listOf(Color(0x2EEE6049), Color.Transparent), center = Offset(Float.POSITIVE_INFINITY, 0f), radius = 1000f),
+    ink = Color(0xFFFBF6EE), ink2 = Color(0xFFD8D2CA), muted = Color(0xFFA9A3AE),
+    surface = Color(0xFF1A1923), card = Color(0xFF262433), line = Color(0x14FFFFFF), border = Color(0x2EFFFFFF),
+    track = Color(0x1AFFFFFF),
+    inside = Color(0xFFF7B32B), insideText = Color(0xFFFFC94D),
+    outside = Color(0xFFEE6049), outsideText = Color(0xFFF2735C),
+    insideContainer = Brush.linearGradient(listOf(Color(0xFF2B2116), Color(0xFF1A1923))),
+    outsideContainer = Brush.linearGradient(listOf(Color(0xFF2E1A1A), Color(0xFF1A1923))),
+    gold = Color(0xFFF7B32B), onGold = Color(0xFF1A1206), goldTint = Color(0x26F7B32B), coralTint = Color(0x2BEE6049),
+    hero = Brush.linearGradient(listOf(Color(0xFF2B2116), Color(0xFF1A1923))),
+    button = Color(0xFFFBF6EE), buttonInk = Color(0xFF0E0D16),
+    navPill = Color(0xFF1A1923), navInk = Color(0xFFA9A3AE),
+    dashed = Color(0x47FFFFFF),
 )
 
-val LocalHadirColors = staticCompositionLocalOf { Light }
+private val Light = HadirColors(
+    bg = Color(0xFFFBF7EF),
+    glowGold = Brush.radialGradient(listOf(Color(0x40F7B32B), Color.Transparent), center = Offset(0f, 0f), radius = 1100f),
+    glowCoral = Brush.radialGradient(listOf(Color(0x30EE6049), Color.Transparent), center = Offset(Float.POSITIVE_INFINITY, 0f), radius = 1000f),
+    ink = Color(0xFF16141F), ink2 = Color(0xFF3A3645), muted = Color(0xFF6B6575),
+    surface = Color(0xFFFFFFFF), card = Color(0xFFFFFFFF), line = Color(0x1416141F), border = Color(0x2616141F),
+    track = Color(0x1416141F),
+    inside = Color(0xFFF7B32B), insideText = Color(0xFF8A5A00),
+    outside = Color(0xFFEE6049), outsideText = Color(0xFFB83A24),
+    insideContainer = Brush.linearGradient(listOf(Color(0xFFFFF1D2), Color(0xFFFFFFFF))),
+    outsideContainer = Brush.linearGradient(listOf(Color(0xFFFFE3DC), Color(0xFFFFFFFF))),
+    gold = Color(0xFFF7B32B), onGold = Color(0xFF1A1206), goldTint = Color(0x33F7B32B), coralTint = Color(0x26EE6049),
+    hero = Brush.linearGradient(listOf(Color(0xFFFFF1D2), Color(0xFFFFFFFF))),
+    button = Color(0xFF16141F), buttonInk = Color(0xFFFBF6EE),
+    navPill = Color(0xFF16141F), navInk = Color(0xB3FFFFFF),
+    dashed = Color(0x5216141F),
+)
+
+val LocalHadirColors = staticCompositionLocalOf { Dark }
+val LocalStrings = staticCompositionLocalOf<Strings> { StringsEn }
 
 object Hadir {
     val colors: HadirColors @Composable get() = LocalHadirColors.current
+    val strings: Strings @Composable get() = LocalStrings.current
+    val lang: Lang @Composable get() = LocalStrings.current.lang
 }
 
 @Composable
-fun HadirTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun HadirTheme(dark: Boolean = isSystemInDarkTheme(), lang: Lang = Lang.EN, content: @Composable () -> Unit) {
     val c = if (dark) Dark else Light
     val scheme = if (dark) {
-        darkColorScheme(primary = c.inside, background = Color(0xFF0B0D14), surface = Color(0xFF1C1F2A))
+        darkColorScheme(
+            primary = c.gold, onPrimary = c.onGold, secondary = c.outside,
+            background = c.bg, surface = c.card, onSurface = c.ink, onSurfaceVariant = c.muted, outline = c.border,
+        )
     } else {
-        lightColorScheme(primary = c.inside, background = Color(0xFFF4F6FB), surface = Color.White)
+        lightColorScheme(
+            primary = c.gold, onPrimary = c.onGold, secondary = c.outside,
+            background = c.bg, surface = Color.White, onSurface = c.ink, onSurfaceVariant = c.muted, outline = c.border,
+        )
     }
-    CompositionLocalProvider(LocalHadirColors provides c) {
-        MaterialTheme(colorScheme = scheme, typography = HadirTypography, content = content)
+    CompositionLocalProvider(
+        LocalHadirColors provides c,
+        LocalStrings provides strings(lang),
+        LocalLayoutDirection provides if (lang.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+    ) {
+        MaterialTheme(colorScheme = scheme, typography = hadirTypography(lang), content = content)
     }
 }

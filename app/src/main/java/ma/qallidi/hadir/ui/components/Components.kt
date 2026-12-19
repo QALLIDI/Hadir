@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.imePadding
@@ -45,7 +48,7 @@ fun HadirScreen(title: String, subtitle: String? = null, onBack: (() -> Unit)? =
             .padding(horizontal = rememberScreenSpec().gutter, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        onBack?.let { TextButton(onClick = it) { Text("‹ Back", color = c.insideText) } }
+        onBack?.let { BackLink(it) }
         subtitle?.let { Text(it, color = c.muted, fontSize = 13.sp) }
         Text(title, style = MaterialTheme.typography.headlineLarge, color = c.ink)
         content()
@@ -91,6 +94,128 @@ fun hm(minutes: Int): String = "${minutes / 60}h${(kotlin.math.abs(minutes) % 60
 
 fun signedHm(minutes: Int): String = (if (minutes < 0) "−" else "+") + hm(kotlin.math.abs(minutes))
 
+/** Hours:minutes in the app language ("6h12", Arabic "6:12"). */
+@Composable
+fun hmL(minutes: Int): String = ma.qallidi.hadir.i18n.Formats.hm(Hadir.lang, minutes)
+
+@Composable
+fun signedHmL(minutes: Int): String = ma.qallidi.hadir.i18n.Formats.signedHm(Hadir.lang, minutes)
+
+fun hhmm(t: java.time.LocalTime?): String = t?.let { ma.qallidi.hadir.i18n.Formats.time(it) } ?: "—"
+
+/** "‹ Back" with a mirrored arrow in Arabic. */
+@Composable
+fun BackLink(onBack: () -> Unit) {
+    val c = Hadir.colors
+    TextButton(onClick = onBack, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowLeft, null,
+            tint = c.insideText, modifier = Modifier.size(22.dp),
+        )
+        Text(Hadir.strings.back, color = c.insideText, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** v2 card: surface, hairline border, 20 dp corners. */
+@Composable
+fun V2Card(modifier: Modifier = Modifier, brush: androidx.compose.ui.graphics.Brush? = null, content: @Composable ColumnScope.() -> Unit) {
+    val c = Hadir.colors
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .then(if (brush != null) Modifier.background(brush) else Modifier.background(c.surface))
+            .border(1.dp, c.line, shape),
+        content = content,
+    )
+}
+
+/** Small grey section title above a card. */
+@Composable
+fun SectionLabel(text: String, trailing: String? = null) {
+    val c = Hadir.colors
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        trailing?.let { Text(it, color = c.gold, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+    }
+}
+
+/** Filled pill used for status, XP and chips. */
+@Composable
+fun Pill(text: String, fg: Color, bg: Color, modifier: Modifier = Modifier, dot: Boolean = false, dashed: Boolean = false) {
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        modifier
+            .clip(shape)
+            .background(bg)
+            .then(if (dashed) Modifier.border(1.dp, Hadir.colors.dashed, shape) else Modifier)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (dot) {
+            Box(Modifier.size(8.dp).clip(RoundedCornerShape(999.dp)).background(fg))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+        }
+        Text(text, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/** Rounded progress bar; fills from the start side (right in Arabic). */
+@Composable
+fun Bar(progress: Float, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 10.dp, fill: androidx.compose.ui.graphics.Brush? = null) {
+    val c = Hadir.colors
+    val shape = RoundedCornerShape(999.dp)
+    Box(modifier.fillMaxWidth().height(height).clip(shape).background(c.track)) {
+        Box(
+            Modifier
+                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                .height(height)
+                .clip(shape)
+                .background(fill ?: androidx.compose.ui.graphics.SolidColor(c.gold)),
+        )
+    }
+}
+
+enum class ButtonKind { PRIMARY, GOLD, OUTLINE }
+
+/** v2 button: 48 dp, 16 dp corners. PRIMARY = ink on light, GOLD = main action, OUTLINE = secondary. */
+@Composable
+fun HButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    kind: ButtonKind = ButtonKind.PRIMARY,
+    enabled: Boolean = true,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+) {
+    val c = Hadir.colors
+    val shape = RoundedCornerShape(16.dp)
+    val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+        icon?.let {
+            androidx.compose.material3.Icon(it, null, modifier = Modifier.size(18.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+        }
+        Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+    }
+    when (kind) {
+        ButtonKind.OUTLINE -> androidx.compose.material3.OutlinedButton(
+            onClick = onClick, enabled = enabled, shape = shape,
+            border = androidx.compose.foundation.BorderStroke(1.dp, c.border),
+            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = c.ink),
+            modifier = modifier.fillMaxWidth().height(48.dp), content = content,
+        )
+        else -> androidx.compose.material3.Button(
+            onClick = onClick, enabled = enabled, shape = shape,
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = if (kind == ButtonKind.GOLD) c.gold else c.button,
+                contentColor = if (kind == ButtonKind.GOLD) c.onGold else c.buttonInk,
+            ),
+            modifier = modifier.fillMaxWidth().height(48.dp), content = content,
+        )
+    }
+}
+
 /**
  * Screen metrics for responsive layout. The Honor X8a is ~392 dp wide; a larger system font or display size
  * leaves less room, so "compact" switches to tighter gutters and smaller fixed elements.
@@ -119,7 +244,7 @@ fun FitText(
     fontSize: androidx.compose.ui.unit.TextUnit,
     modifier: Modifier = Modifier,
     color: Color = Hadir.colors.ink,
-    style: androidx.compose.ui.text.TextStyle = androidx.compose.ui.text.TextStyle.Default,
+    style: androidx.compose.ui.text.TextStyle = androidx.compose.material3.LocalTextStyle.current,
     fontWeight: FontWeight? = null,
     minFontSize: androidx.compose.ui.unit.TextUnit = 9.sp,
     textAlign: androidx.compose.ui.text.style.TextAlign? = null,

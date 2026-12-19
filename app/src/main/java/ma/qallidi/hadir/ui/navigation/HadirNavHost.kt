@@ -1,6 +1,7 @@
 package ma.qallidi.hadir.ui.navigation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -47,21 +49,33 @@ import ma.qallidi.hadir.ui.screens.settings.BadgeRoute
 import ma.qallidi.hadir.ui.screens.settings.PrivacyRoute
 import ma.qallidi.hadir.ui.screens.settings.SettingsRoute
 import ma.qallidi.hadir.ui.screens.today.TodayRoute
-import ma.qallidi.hadir.domain.model.Weather
+import ma.qallidi.hadir.ui.screens.progress.ProgressRoute
 import ma.qallidi.hadir.ui.theme.Hadir
-import ma.qallidi.hadir.ui.theme.WeatherSky
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab("today", "Today", Icons.Filled.Home),
-    Tab("calendar", "Calendar", Icons.Filled.DateRange),
-    Tab("history", "History", Icons.Filled.List),
-    Tab("settings", "Settings", Icons.Filled.Settings),
+    Tab("today", Icons.Filled.Home),
+    Tab("calendar", Icons.Filled.DateRange),
+    Tab("history", Icons.AutoMirrored.Filled.List),
+    Tab("progress", Icons.Filled.Star),
+    Tab("settings", Icons.Filled.Settings),
 )
 
 @Composable
-fun HadirNavHost(sky: Weather?, dark: Boolean, quickFix: Boolean, onQuickFixHandled: () -> Unit) {
+private fun tabLabel(route: String): String {
+    val t = Hadir.strings
+    return when (route) {
+        "today" -> t.navToday
+        "calendar" -> t.navCalendar
+        "history" -> t.navHistory
+        "progress" -> t.navProgress
+        else -> t.navSettings
+    }
+}
+
+@Composable
+fun HadirNavHost(quickFix: Boolean, onQuickFixHandled: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     androidx.compose.runtime.LaunchedEffect(quickFix) {
@@ -80,20 +94,27 @@ fun HadirNavHost(sky: Weather?, dark: Boolean, quickFix: Boolean, onQuickFixHand
         else -> r
     }
 
-    Box(Modifier.fillMaxSize().background(Hadir.colors.sky)) {
-        if (sky != null) WeatherSky(sky, dark)
+    val c = Hadir.colors
+    Box(Modifier.fillMaxSize().background(c.bg).background(c.glowGold).background(c.glowCoral)) {
         Column(Modifier.fillMaxSize()) {
             NavHost(nav, startDestination = "today", modifier = Modifier.weight(1f)) {
                 composable("today") {
-                    TodayRoute(quickFix = quickFix, onQuickFixHandled = onQuickFixHandled, onOpenSettings = {
-                        nav.navigate("settings") {
+                    val goTab: (String) -> Unit = { route ->
+                        nav.navigate(route) {
                             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                             launchSingleTop = true
                             restoreState = true
                         }
-                    })
+                    }
+                    TodayRoute(
+                        quickFix = quickFix,
+                        onQuickFixHandled = onQuickFixHandled,
+                        onOpenSettings = { goTab("settings") },
+                        onOpenProgress = { goTab("progress") },
+                    )
                 }
                 composable("calendar") { CalendarRoute() }
+                composable("progress") { ProgressRoute() }
                 composable("history") {
                     HistoryRoute(onExport = { nav.navigate("export") }, onCompare = { nav.navigate("compare") })
                 }
@@ -127,26 +148,30 @@ private fun PillNav(current: String, onSelect: (String) -> Unit) {
             .fillMaxWidth()
             .clip(CircleShape)
             .background(c.navPill)
+            .border(1.dp, c.line, CircleShape)
             .padding(6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         tabs.forEach { t ->
             val on = t.route == current
+            val label = tabLabel(t.route)
             Row(
                 Modifier
                     .height(48.dp)
+                    .then(if (on) Modifier else Modifier.width(if (screen.compact) 42.dp else 46.dp))
                     .clip(CircleShape)
-                    .background(if (on) c.inside else Color.Transparent)
+                    .background(if (on) c.gold else Color.Transparent)
                     .clickable { onSelect(t.route) }
-                    .semantics { contentDescription = t.label }
-                    .padding(horizontal = if (on) (if (screen.compact) 14.dp else 18.dp) else (if (screen.compact) 10.dp else 14.dp)),
+                    .semantics { contentDescription = label }
+                    .padding(horizontal = if (on) (if (screen.compact) 12.dp else 14.dp) else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
             ) {
-                Icon(t.icon, contentDescription = null, tint = if (on) Color.White else c.navInk, modifier = Modifier.size(20.dp))
+                Icon(t.icon, contentDescription = null, tint = if (on) c.onGold else c.navInk, modifier = Modifier.size(20.dp))
                 if (on) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(t.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                    Spacer(Modifier.width(6.dp))
+                    Text(label, color = c.onGold, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
         }

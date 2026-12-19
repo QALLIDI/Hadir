@@ -8,6 +8,7 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import dagger.hilt.android.lifecycle.HiltViewModel
+import ma.qallidi.hadir.i18n.strings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,7 +71,11 @@ class SettingsViewModel @Inject constructor(
     private val readerScanner: ReaderScanner,
     private val backup: SettingsBackup,
     private val positions: PositionChecker,
+    private val gameRepository: ma.qallidi.hadir.data.repository.GameRepository,
 ) : ViewModel() {
+
+    /** Messages are worded in the app language. */
+    private val t: ma.qallidi.hadir.i18n.Strings get() = state.value.settings.language.strings()
 
     /** The place being measured right now, if any. */
     val capturing = MutableStateFlow<Place?>(null)
@@ -78,14 +83,14 @@ class SettingsViewModel @Inject constructor(
     /** Takes the best of a few GPS fixes where the user stands and saves it as [place]. */
     fun capturePlace(place: Place) = viewModelScope.launch {
         if (!Permissions.status(context).fineLocation) {
-            message.value = "Allow precise location first (Setup above)."
+            message.value = t.msgAllowLocation
             return@launch
         }
         capturing.value = place
         try {
             val f = positions.bestFix()
             if (f == null) {
-                message.value = "No GPS fix. Stand still near a window or the entrance and try again."
+                message.value = t.msgNoFix
                 return@launch
             }
             settings.setPlace(place, f)
@@ -94,9 +99,8 @@ class SettingsViewModel @Inject constructor(
                 settings.setWorkplace(f.lat, f.lng, settings.current().workplace?.radiusM ?: 150)
                 applyDetection()
             }
-            val name = when (place) { Place.READER -> "Reader"; Place.DESK -> "Desk"; Place.DOOR -> "Door" }
-            message.value = "$name saved (±${f.accuracyM.toInt()} m)." +
-                if (f.accuracyM > 25) " That's vague indoors: try again a few steps away from walls." else ""
+            val name = when (place) { Place.READER -> t.placeReader; Place.DESK -> t.placeDesk; Place.DOOR -> t.placeDoor }
+            message.value = t.msgPlaceSaved(name, f.accuracyM.toInt()) + if (f.accuracyM > 25) t.msgVague else ""
         } finally {
             capturing.value = null
         }
@@ -107,9 +111,9 @@ class SettingsViewModel @Inject constructor(
     fun exportSettings(uri: Uri) = viewModelScope.launch {
         message.value = try {
             backup.exportTo(uri)
-            "Settings saved. Keep this file to restore Hadir after a reinstall."
+            t.msgSettingsSaved
         } catch (e: Exception) {
-            "Couldn't save the file."
+            t.msgSaveFailed
         }
     }
 
@@ -118,9 +122,9 @@ class SettingsViewModel @Inject constructor(
             val n = backup.importFrom(uri)
             applyReaders()
             onResume()
-            "Restored $n settings (reader, office, Wi-Fi, rules, alerts…)."
+            t.msgRestored(n)
         } catch (e: Exception) {
-            "This isn't a Hadir settings file."
+            t.msgNotSettings
         }
     }
 
@@ -131,7 +135,7 @@ class SettingsViewModel @Inject constructor(
     fun findReaders() {
         discovery?.cancel()
         if (!readerScanner.bluetoothOn()) {
-            message.value = "Turn Bluetooth on, then try again."
+            message.value = t.msgBluetoothOff
             return
         }
         discovered.value = emptyList()
@@ -140,7 +144,7 @@ class SettingsViewModel @Inject constructor(
                 readerScanner.discover().collect { discovered.value = it }
             }
             if (discovered.value.isNullOrEmpty()) {
-                message.value = "No Bluetooth device found. Allow \u201CNearby devices\u201D in Setup and stand next to the reader."
+                message.value = t.msgNoDevice
                 discovered.value = null
             }
         }
@@ -154,7 +158,7 @@ class SettingsViewModel @Inject constructor(
     fun addReader(d: SeenDevice) = viewModelScope.launch {
         settings.addReader(SavedReader(d.address, d.name.ifBlank { "Reader" }))
         stopFinding()
-        message.value = "Reader saved. Badge as usual: Hadir counts being right next to it."
+        message.value = t.msgReaderSaved
         applyReaders()
     }
 
@@ -180,13 +184,29 @@ class SettingsViewModel @Inject constructor(
 
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { settings.setTheme(mode) }
 
+    fun setLanguage(lang: ma.qallidi.hadir.i18n.AppLanguage) = viewModelScope.launch {
+        settings.setLanguage(lang)
+        // Notifications and widgets are worded at post time: refresh them in the new language.
+        alerts.refresh(null)
+    }
+
+    fun setGame(
+        enabled: Boolean? = null,
+        dailyGoals: Int? = null,
+        onTimeBeforeMinutes: Int? = null,
+        celebrations: ma.qallidi.hadir.domain.game.Celebrations? = null,
+    ) = viewModelScope.launch { settings.setGame(enabled, dailyGoals, onTimeBeforeMinutes, celebrations) }
+
+    /** v2: level and XP for the profile card. */
+    val game = gameRepository.state
+
     fun setWeatherSky(on: Boolean) = viewModelScope.launch {
         settings.setWeatherSky(on)
         if (on) weather.refreshIfStale()
     }
 
     fun setPhoto(uri: Uri) = viewModelScope.launch {
-        if (!profilePhoto.set(uri)) message.value = "Couldn't use this picture."
+        if (!profilePhoto.set(uri)) message.value = t.msgBadPhoto
     }
 
     fun clearPhoto() = viewModelScope.launch { profilePhoto.clear() }
@@ -242,11 +262,11 @@ class SettingsViewModel @Inject constructor(
     fun addCurrentWifi() = viewModelScope.launch {
         val ssid = WifiReader.currentSsid(context)
         if (ssid == null) {
-            message.value = "Connect to the office Wi-Fi first. Hadir also needs the location permission to read its name."
+            message.value = t.msgConnectWifi
             return@launch
         }
         settings.addOfficeSsid(ssid)
-        message.value = "\u201C$ssid\u201D added as an office network."
+        message.value = t.msgWifiAdded(ssid)
         wifi.start()
         wifi.checkNow()
     }
@@ -263,7 +283,7 @@ class SettingsViewModel @Inject constructor(
     @SuppressLint("MissingPermission")
     fun useCurrentLocation() = viewModelScope.launch {
         if (!Permissions.status(context).fineLocation) {
-            message.value = "Allow precise location first (step 1 above)."
+            message.value = t.msgAllowLocation
             return@launch
         }
         busy.value = true
@@ -272,14 +292,14 @@ class SettingsViewModel @Inject constructor(
                 .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
                 .await()
             if (loc == null) {
-                message.value = "Couldn't get a GPS fix. Try near a window or outside the entrance."
+                message.value = t.msgNoFix
             } else {
                 settings.setWorkplace(loc.latitude, loc.longitude, settings.current().workplace?.radiusM ?: 150)
-                message.value = "Workplace saved (GPS accuracy ±${loc.accuracy.roundToInt()} m)."
+                message.value = t.msgWorkplaceSaved(loc.accuracy.roundToInt())
                 applyDetection()
             }
         } catch (e: Exception) {
-            message.value = "Location unavailable. Is location turned on?"
+            message.value = t.msgLocationOff
         } finally {
             busy.value = false
         }
@@ -291,11 +311,11 @@ class SettingsViewModel @Inject constructor(
         val lat = m?.groupValues?.get(1)?.toDoubleOrNull()
         val lng = m?.groupValues?.get(2)?.toDoubleOrNull()
         if (lat == null || lng == null || lat !in -90.0..90.0 || lng !in -180.0..180.0) {
-            message.value = "Couldn't read coordinates. Paste them like 33.5731, -7.5898."
+            message.value = t.msgBadCoords
             return@launch
         }
         settings.setWorkplace(lat, lng, settings.current().workplace?.radiusM ?: 150)
-        message.value = "Workplace saved."
+        message.value = t.msgWorkplaceSaved(null)
         applyDetection()
     }
 

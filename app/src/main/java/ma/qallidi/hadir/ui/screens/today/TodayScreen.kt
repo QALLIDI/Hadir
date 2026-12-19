@@ -4,16 +4,19 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,16 +26,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ExitToApp
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -44,6 +49,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,47 +57,59 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import ma.qallidi.hadir.ui.components.rememberScreenSpec
-import ma.qallidi.hadir.ui.components.FitText
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.platform.LocalContext
-import ma.qallidi.hadir.signals.Permissions
 import ma.qallidi.hadir.BuildConfig
 import ma.qallidi.hadir.domain.engine.DurationFormatter
+import ma.qallidi.hadir.domain.game.DayGame
+import ma.qallidi.hadir.domain.game.GoalKind
+import ma.qallidi.hadir.domain.game.GoalState
+import ma.qallidi.hadir.domain.model.DayType
 import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.PresenceEvent
 import ma.qallidi.hadir.domain.model.SignalKind
 import ma.qallidi.hadir.domain.model.SignalSource
+import ma.qallidi.hadir.i18n.Formats
+import ma.qallidi.hadir.i18n.Strings
+import ma.qallidi.hadir.signals.Permissions
+import ma.qallidi.hadir.ui.components.Bar
+import ma.qallidi.hadir.ui.components.ButtonKind
+import ma.qallidi.hadir.ui.components.FitText
+import ma.qallidi.hadir.ui.components.HButton
+import ma.qallidi.hadir.ui.components.Pill
+import ma.qallidi.hadir.ui.components.V2Card
+import ma.qallidi.hadir.ui.components.rememberScreenSpec
 import ma.qallidi.hadir.ui.theme.Hadir
 import ma.qallidi.hadir.ui.theme.NumberStyle
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val HM = DateTimeFormatter.ofPattern("HH:mm")
-private val DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
+import java.time.temporal.TemporalAdjusters
 
 @Composable
 fun TodayRoute(
     onOpenSettings: () -> Unit,
+    onOpenProgress: () -> Unit = onOpenSettings,
     quickFix: Boolean = false,
     onQuickFixHandled: () -> Unit = {},
     vm: TodayViewModel = hiltViewModel(),
@@ -107,6 +125,7 @@ fun TodayRoute(
         state,
         setupNeeded = !permissionsReady || !state.hasWorkplace,
         onOpenSettings = onOpenSettings,
+        onOpenProgress = onOpenProgress,
         onEvent = vm::onEvent,
         quickFix = quickFix,
         onQuickFixHandled = onQuickFixHandled,
@@ -119,116 +138,109 @@ fun TodayScreen(
     state: TodayUiState,
     setupNeeded: Boolean,
     onOpenSettings: () -> Unit,
+    onOpenProgress: () -> Unit,
     onEvent: (TodayEvent) -> Unit,
     quickFix: Boolean = false,
     onQuickFixHandled: () -> Unit = {},
 ) {
     val c = Hadir.colors
+    val t = Hadir.strings
     val s = state.summary
-    val fmt = { i: Instant -> i.atZone(state.zone).format(HM) }
+    val fmt = { i: Instant -> Formats.time(i.atZone(state.zone).toLocalTime()) }
     var sheetFor by remember { mutableStateOf<Direction?>(null) }
-    androidx.compose.runtime.LaunchedEffect(quickFix) {
+    var confirmFinish by remember { mutableStateOf(false) }
+    LaunchedEffect(quickFix) {
         if (quickFix) {
             sheetFor = if (s.isInside) Direction.OUT else Direction.IN
             onQuickFixHandled()
         }
     }
-
     val screen = rememberScreenSpec()
-    // Ring scales with the screen (≈36% of the width), bounded so it stays readable.
-    val ring = (screen.widthDp * 0.34f).coerceIn(108f, 150f)
+    val today = state.now.atZone(state.zone).toLocalDate()
+
     Column(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = screen.gutter, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Header: date · temperature, title, avatar with the level ring.
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    state.now.atZone(state.zone).format(DAY) +
-                        (state.weather?.temperatureC?.let { "  ·  $it°" } ?: ""),
-                    color = c.ink2,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    Formats.dayLong(Hadir.lang, today) + (state.weather?.temperatureC?.let { " · $it°" } ?: ""),
+                    color = c.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Text("Today", style = MaterialTheme.typography.headlineLarge, color = c.ink)
+                Text(t.navToday, style = MaterialTheme.typography.headlineLarge, color = c.ink)
             }
-            Avatar(state, onOpenSettings)
+            Avatar(state, if (state.gameOn) onOpenProgress else onOpenSettings)
         }
-        state.dayLabel?.let { Text(it, color = c.insideText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+        dayLabel(state, t)?.let { Text(it, color = c.insideText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
 
         if (setupNeeded) SetupBanner(onOpenSettings)
 
-        StatusCard(state, fmt)
+        Hero(state, fmt, onResume = { onEvent(TodayEvent.SetDayEnded(false)) })
+
+        if (state.events.isNotEmpty() && !s.isInside && !s.finished) {
+            HButton(t.finishDay, onClick = { confirmFinish = true }, kind = ButtonKind.PRIMARY, icon = Icons.Filled.Check)
+        }
 
         state.missedBadge?.let { ev ->
-            MissedBadgeCard(
-                text = "You ${if (ev.direction == Direction.IN) "entered" else "left"} the building at ${fmt(ev.at)} but STid didn’t confirm a badge.",
-                onFix = { sheetFor = ev.direction },
-            )
+            MissedBadgeCard(t.missedText(ev.direction == Direction.IN, fmt(ev.at))) { sheetFor = ev.direction }
         }
 
-        // Ring + remaining
-        GlassCard {
-            Row(
-                Modifier.padding(if (screen.compact) 14.dp else 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (screen.compact) 12.dp else 18.dp),
-            ) {
-                Box(Modifier.size(ring.dp), contentAlignment = Alignment.Center) {
-                    val pct = (s.inside.seconds.toFloat() / state.rules.dailyTarget.seconds).coerceIn(0f, 1f)
-                    val track = c.track
-                    val blue = c.inside
-                    Canvas(Modifier.size(ring.dp)) {
-                        val stroke = Stroke(width = (ring * 0.085f).dp.toPx(), cap = StrokeCap.Round)
-                        drawArc(track, 0f, 360f, false, style = stroke)
-                        drawArc(blue, -90f, 360f * pct, false, style = stroke)
-                    }
-                    Column(Modifier.width((ring * 0.68f).dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        FitText(DurationFormatter.hoursMinutes(s.inside), fontSize = (ring * 0.22f).sp, style = NumberStyle, color = c.ink)
-                        FitText("of ${DurationFormatter.hoursMinutes(state.rules.dailyTarget)}", fontSize = 12.sp, color = c.muted)
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (screen.compact) 6.dp else 10.dp)) {
-                    Label("Remaining")
-                    FitText(DurationFormatter.hoursMinutes(s.remaining), fontSize = 20.sp, style = NumberStyle, color = c.ink)
-                    Label(if (s.lunchIncludedInDoneAt) "Day done at (incl. lunch)" else "Day done at")
-                    FitText(s.doneAt?.let(fmt) ?: if (s.remaining.isZero) "Done" else "—", fontSize = 20.sp, style = NumberStyle, color = c.insideText)
-                }
-            }
+        if (state.gameOn) {
+            StreakCard(state, today, onOpenProgress)
+            state.game.today?.takeIf { it.goals.isNotEmpty() }?.let { GoalsCard(it, state) }
         }
 
-        // Tiles
-        Row(horizontalArrangement = Arrangement.spacedBy(if (screen.compact) 8.dp else 10.dp)) {
-            Tile("Inside", DurationFormatter.hoursMinutes(s.inside), c.insideText, Modifier.weight(1f))
-            Tile("Outside", DurationFormatter.hoursMinutes(s.outside), c.outsideText, Modifier.weight(1f))
-            Tile("Lunch", "${s.lunch?.duration?.toMinutes() ?: 0}/${state.rules.lunchLimit.toMinutes()}m", c.ink, Modifier.weight(1f))
-        }
-
-        // Timeline
+        // Today's moves: every entry and exit, badge or detected only.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Timeline", fontWeight = FontWeight.SemiBold, color = c.ink, modifier = Modifier.weight(1f))
+            Text(t.movesTitle, fontWeight = FontWeight.SemiBold, color = c.muted, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 4.dp))
             TextButton(onClick = { sheetFor = if (s.isInside) Direction.OUT else Direction.IN }) {
                 Icon(Icons.Filled.Edit, null, Modifier.size(16.dp), tint = c.insideText)
                 Spacer(Modifier.width(4.dp))
-                Text("Add missed event", color = c.insideText, fontSize = 13.sp)
+                Text(t.addMissed, color = c.insideText, fontSize = 13.sp)
             }
         }
-        GlassCard {
-            Column {
-                if (state.events.isEmpty()) {
-                    Text("No events yet today.", color = c.muted, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
-                }
-                state.events.asReversed().forEach { TimelineRow(it, fmt) }
+        V2Card {
+            if (state.events.isEmpty()) {
+                Text(t.noMoves, color = c.muted, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
             }
+            state.events.asReversed().forEachIndexed { i, e -> MoveRow(e, fmt, last = i == state.events.size - 1) }
         }
 
         if (BuildConfig.DEBUG) TestSignals(onEvent)
         Spacer(Modifier.height(8.dp))
+    }
+
+    if (confirmFinish) {
+        val missing = Formats.hm(Hadir.lang, s.remaining.toMinutes().toInt())
+        AlertDialog(
+            onDismissRequest = { confirmFinish = false },
+            containerColor = c.card,
+            title = { Text(t.finishTitle, color = c.ink, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    t.finishBody(
+                        Formats.hm(Hadir.lang, s.inside.toMinutes().toInt()),
+                        Formats.hm(Hadir.lang, state.rules.dailyTarget.toMinutes().toInt()),
+                        missing,
+                    ),
+                    color = c.ink2,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { confirmFinish = false; onEvent(TodayEvent.SetDayEnded(true)) },
+                    colors = ButtonDefaults.buttonColors(containerColor = c.gold, contentColor = c.onGold),
+                    shape = RoundedCornerShape(14.dp),
+                ) { Text(t.finishDay, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text(t.cancel, color = c.ink2) } },
+        )
     }
 
     sheetFor?.let { dir ->
@@ -245,165 +257,358 @@ fun TodayScreen(
     }
 }
 
+private fun dayLabel(state: TodayUiState, t: Strings): String? {
+    val plan = state.plan ?: return null
+    return when {
+        plan.type == DayType.HOLIDAY -> t.holiday(plan.holidayName)
+        plan.type == DayType.OFF -> t.dayOff
+        plan.type == DayType.LEAVE -> t.onLeave
+        plan.type == DayType.SICK -> t.sickLeave
+        plan.type == DayType.REMOTE -> t.remoteDay
+        plan.ramadan -> t.ramadanTarget(Formats.hm(t.lang, plan.targetMinutes))
+        else -> null
+    }
+}
+
+/** The big card: live timer, day finished / ended early, or not arrived yet. */
 @Composable
-private fun StatusCard(state: TodayUiState, fmt: (Instant) -> String) {
+private fun Hero(state: TodayUiState, fmt: (Instant) -> String, onResume: () -> Unit) {
     val c = Hadir.colors
+    val t = Hadir.strings
+    val lang = Hadir.lang
     val s = state.summary
     val since = s.currentSince
+    val target = state.rules.dailyTarget.toMinutes().toInt()
+    val insideMin = s.inside.toMinutes().toInt()
     when {
-        since == null -> GlassCard {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                IconDisc(Icons.Filled.LocationOn, c.track, c.ink)
+        since == null -> V2Card {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconDisc(Icons.Filled.LocationOn, c.track, c.ink2)
+                Spacer(Modifier.width(14.dp))
                 Column {
-                    Text("Not at work yet", fontWeight = FontWeight.SemiBold, color = c.ink)
-                    Text("Waiting for the office zone or a badge", fontSize = 12.sp, color = c.muted)
+                    Text(t.notAtWork, fontWeight = FontWeight.SemiBold, color = c.ink, fontSize = 16.sp)
+                    Text(t.waitingForArrival, fontSize = 13.sp, color = c.muted)
                 }
             }
         }
-        s.finished -> Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(c.insideContainer)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            IconDisc(Icons.Filled.CheckCircle, c.inside, Color.White)
-            Column(Modifier.weight(1f)) {
-                Text("Day finished", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = c.ink)
-                val last = state.events.last()
-                Text(
-                    "Left at ${fmt(since)}" + (last.badgeAt?.let { " · badged ${fmt(it)}" } ?: ""),
-                    fontSize = 12.sp, color = c.ink2,
-                )
+        s.finished -> V2Card(brush = c.hero) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                val early = state.rules.dayEnded && !s.remaining.isZero
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconDisc(Icons.Filled.CheckCircle, c.gold, c.onGold, 48)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (early) t.dayEndedEarly else t.dayFinished, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = c.ink)
+                        Text(
+                            if (early) t.endedSub(fmt(since), Formats.hm(lang, s.remaining.toMinutes().toInt())) else t.finishedSub(fmt(since)),
+                            fontSize = 13.sp, color = c.ink2,
+                        )
+                    }
+                    Text(Formats.hm(lang, insideMin), style = NumberStyle, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.gold)
+                }
+                Bar(if (target == 0) 1f else insideMin.toFloat() / target)
+                if (early) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(t.endedNote, fontSize = 12.sp, color = c.muted, modifier = Modifier.weight(1f))
+                        OutlinedButton(onClick = onResume, shape = CircleShape, border = BorderStroke(1.dp, c.border)) {
+                            Text(t.resumeDay, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
+                }
             }
-            // Fixed figure: nothing ticks once the day is done.
-            Text(DurationFormatter.hoursMinutes(s.inside), style = NumberStyle, fontSize = 20.sp, color = c.insideText)
         }
         else -> {
             val inside = s.isInside
             val lunchOpen = s.lunch?.open == true
-            val elapsed = Duration.between(since, state.now)
             val last = state.events.last()
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(if (inside) c.insideContainer else c.outsideContainer)
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                IconDisc(if (inside) Icons.Filled.Home else Icons.Filled.ExitToApp, if (inside) c.inside else c.outside, Color(0xFF0E1116))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (inside) "In the building" else if (lunchOpen) "Out for lunch" else "Outside",
-                        fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = c.ink,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    val detail = buildString {
-                        append(if (inside) "Since ${fmt(since)}" else "Left at ${fmt(since)}")
-                        last.badgeAt?.let { append(" · badged ${fmt(it)}") }
-                        if (lunchOpen) {
+            val elapsed = Duration.between(since, state.now)
+            V2Card(brush = c.hero) {
+                Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Pill(
+                            text = if (inside) t.atOffice else if (lunchOpen) t.outForLunch else t.outside,
+                            fg = if (inside) c.insideText else c.outsideText,
+                            bg = if (inside) c.goldTint else c.coralTint,
+                            dot = true,
+                        )
+                        val badged = last.badgeAt != null
+                        val line = when {
+                            inside && badged -> t.sinceBadge(fmt(since))
+                            inside -> t.sinceDetected(fmt(since))
+                            badged -> t.leftBadge(fmt(since))
+                            else -> t.leftDetected(fmt(since))
+                        }
+                        val lunchLine = if (lunchOpen) {
                             val left = state.rules.lunchLimit.minus(elapsed)
-                            append(if (left.isNegative) " · ${left.abs().toMinutes()} min over" else " · ${left.toMinutes()} min left")
+                            if (left.isNegative) t.lunchOver(left.abs().toMinutes().toInt()) else t.lunchLeft(left.toMinutes().toInt())
+                        } else null
+                        Text(line, fontSize = 13.sp, color = c.ink2)
+                        lunchLine?.let { Text(it, fontSize = 13.sp, color = c.outsideText, fontWeight = FontWeight.SemiBold) }
+                    }
+                    Column {
+                        Text(t.workedToday, fontSize = 12.sp, color = c.muted)
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            FitText(
+                                DurationFormatter.clock(s.inside), fontSize = 50.sp, style = NumberStyle,
+                                fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(t.ofTarget(Formats.hm(lang, target)), fontSize = 14.sp, color = c.muted, modifier = Modifier.padding(bottom = 8.dp))
                         }
                     }
-                    Text(detail, fontSize = 12.sp, color = c.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Bar(
+                        if (target == 0) 0f else insideMin.toFloat() / target,
+                        fill = Brush.horizontalGradient(listOf(c.gold, c.outside)),
+                    )
+                    Row {
+                        HeroStat(t.remaining, Formats.hm(lang, s.remaining.toMinutes().toInt()), c.ink, Modifier.weight(1f))
+                        if (inside) {
+                            HeroStat(
+                                if (s.lunchIncludedInDoneAt) t.doneAtWithLunch else t.doneAt,
+                                s.doneAt?.let(fmt) ?: if (s.remaining.isZero) t.done else "—",
+                                c.insideText, Modifier.weight(1f),
+                            )
+                        } else {
+                            HeroStat(t.outsideLabel, DurationFormatter.clock(elapsed).substringBeforeLast(':'), c.outsideText, Modifier.weight(1f))
+                        }
+                        HeroStat(
+                            t.lunch,
+                            t.lunchValue((s.lunch?.duration?.toMinutes() ?: 0).toInt(), state.rules.lunchLimit.toMinutes().toInt()),
+                            c.ink, Modifier.weight(1f),
+                        )
+                    }
                 }
-                FitText(
-                    DurationFormatter.clock(elapsed),
-                    fontSize = 20.sp, style = NumberStyle,
-                    color = if (inside) c.insideText else c.outsideText,
-                    modifier = Modifier.widthIn(max = 110.dp),
-                )
             }
         }
     }
+}
+
+@Composable
+private fun HeroStat(label: String, value: String, color: Color, modifier: Modifier) {
+    Column(modifier.padding(end = 6.dp)) {
+        FitText(label, fontSize = 12.sp, color = Hadir.colors.muted)
+        FitText(value, fontSize = 19.sp, style = NumberStyle, fontWeight = FontWeight.Bold, color = color)
+    }
+}
+
+/** Flame, streak, XP today and the week's dots. */
+@Composable
+private fun StreakCard(state: TodayUiState, today: LocalDate, onOpenProgress: () -> Unit) {
+    val c = Hadir.colors
+    val t = Hadir.strings
+    val g = state.game
+    val streak = g.streaks.onTime
+    V2Card(Modifier.clickable(onClick = onOpenProgress)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(c.gold), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Star, null, tint = c.onGold, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(if (streak > 0) t.streakDays(streak) else t.streakNone, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.ink)
+                    if (streak > 0) Text(t.streakSub, fontSize = 12.sp, color = c.muted)
+                }
+                Pill(t.xpToday(g.today?.xp ?: 0), c.gold, c.goldTint)
+            }
+            val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (0L until 5L).map { monday.plusDays(it) }.forEach { d ->
+                    val met = g.days[d]?.goals?.get(GoalKind.ON_TIME) == GoalState.MET
+                    val letter = Formats.weekdayLetter(Hadir.lang, d.dayOfWeek)
+                    val shape = RoundedCornerShape(10.dp)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(32.dp)
+                            .clip(shape)
+                            .background(if (met) c.gold else c.track)
+                            .then(if (d == today && !met) Modifier.border(2.dp, c.gold, shape) else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            letter, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            color = when {
+                                met -> c.onGold
+                                d == today -> c.gold
+                                else -> c.muted
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoalsCard(day: DayGame, state: TodayUiState) {
+    val c = Hadir.colors
+    val t = Hadir.strings
+    val met = day.goals.values.count { it == GoalState.MET }
+    V2Card {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t.goalsTitle, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.ink, modifier = Modifier.weight(1f))
+                Text(t.goalsCount(met, day.goals.size), color = c.gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            day.goals.forEach { (kind, st) ->
+                val title = when (kind) {
+                    GoalKind.ON_TIME -> t.goalOnTime(Formats.time(state.onTimeBefore))
+                    GoalKind.LUNCH -> t.goalLunch(state.rules.lunchLimit.toMinutes().toInt())
+                    GoalKind.EVERY_BADGE -> t.goalBadge
+                }
+                val sub = when (st) {
+                    GoalState.MET -> t.goalMet(ma.qallidi.hadir.domain.game.GameEngine.XP_PER_GOAL)
+                    GoalState.PENDING -> when (kind) {
+                        GoalKind.LUNCH -> state.summary.lunch?.let { t.lunchMin(it.duration.toMinutes().toInt()) } ?: t.goalPending
+                        GoalKind.EVERY_BADGE -> t.badgesSoFar(state.events.count { it.badgeAt != null && !it.manual }, state.events.size)
+                        else -> t.goalPending
+                    }
+                    GoalState.MISSED -> t.goalMissed
+                }
+                Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    when (st) {
+                        GoalState.MET -> Box(Modifier.size(26.dp).clip(CircleShape).background(c.gold), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Check, null, tint = c.onGold, modifier = Modifier.size(16.dp))
+                        }
+                        GoalState.PENDING -> Box(Modifier.size(26.dp).border(2.dp, c.insideText, CircleShape))
+                        GoalState.MISSED -> Box(Modifier.size(26.dp).clip(CircleShape).background(c.track))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (st == GoalState.MISSED) c.muted else c.ink)
+                        Text(
+                            sub, fontSize = 12.sp,
+                            color = when (st) {
+                                GoalState.MET -> c.gold
+                                GoalState.PENDING -> c.insideText
+                                GoalState.MISSED -> c.muted
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoveRow(e: PresenceEvent, fmt: (Instant) -> String, last: Boolean) {
+    val c = Hadir.colors
+    val t = Hadir.strings
+    val badged = e.badgeAt != null
+    val isIn = e.direction == Direction.IN
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Pill(
+            text = if (isIn) t.entered else t.left,
+            fg = when {
+                !badged && !e.manual -> c.muted
+                isIn -> c.insideText
+                else -> c.outsideText
+            },
+            bg = when {
+                !badged && !e.manual -> Color.Transparent
+                isIn -> c.goldTint
+                else -> c.coralTint
+            },
+            dashed = !badged && !e.manual,
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            val sub = when {
+                e.manual -> t.eventManual + (e.reason?.let { " · $it" } ?: "")
+                badged -> t.eventBadge
+                else -> t.eventDetected
+            }
+            Text(sub, fontSize = 13.sp, color = if (badged || e.manual) c.ink2 else c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(e.sources.joinToString(" + ") { it.label(t) }, fontSize = 11.sp, color = c.muted, maxLines = 1)
+        }
+        Text(fmt(e.at), style = NumberStyle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+    }
+    if (!last) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(c.line))
+}
+
+private fun SignalSource.label(t: Strings) = when (this) {
+    SignalSource.GEOFENCE -> t.srcGps
+    SignalSource.WIFI -> t.srcWifi
+    SignalSource.STID -> t.srcBadge
+    SignalSource.MANUAL -> t.srcManual
 }
 
 @Composable
 private fun MissedBadgeCard(text: String, onFix: () -> Unit) {
     val c = Hadir.colors
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(c.outsideContainer)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconDisc(Icons.Filled.Warning, c.outside, Color(0xFF0E1116), 36)
-            Column {
-                Text("No badge detected", fontWeight = FontWeight.SemiBold, color = c.ink)
-                Text(text, fontSize = 13.sp, color = c.ink2)
+    val t = Hadir.strings
+    V2Card(brush = c.outsideContainer) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconDisc(Icons.Filled.Warning, c.outside, c.onGold, 36)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(t.missedTitle, fontWeight = FontWeight.SemiBold, color = c.ink)
+                    Text(text, fontSize = 13.sp, color = c.ink2)
+                }
             }
+            Button(
+                onClick = onFix,
+                colors = ButtonDefaults.buttonColors(containerColor = c.outside, contentColor = c.onGold),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+            ) { Text(t.fixIt, fontWeight = FontWeight.Bold) }
         }
-        Button(
-            onClick = onFix,
-            colors = ButtonDefaults.buttonColors(containerColor = c.outside, contentColor = Color(0xFF0E1116)),
-            modifier = Modifier.fillMaxWidth().height(44.dp),
-        ) { Text("Fix it", fontWeight = FontWeight.SemiBold) }
     }
 }
 
-@Composable
-private fun TimelineRow(e: PresenceEvent, fmt: (Instant) -> String) {
-    val c = Hadir.colors
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(if (e.direction == Direction.IN) c.inside else c.outside))
-        Column(Modifier.weight(1f)) {
-            Text(
-                (if (e.direction == Direction.IN) "Entered building" else "Left building") + if (e.manual) " · manual" else "",
-                fontSize = 14.sp, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            val sub = when {
-                e.badgeAt != null -> "Badged with STid · ${fmt(e.badgeAt)}"
-                e.manual -> e.reason ?: "Manual fix"
-                else -> "No badge"
-            }
-            Text(
-                sub + " · " + e.sources.joinToString(" + ") { it.label() },
-                fontSize = 12.sp, color = if (e.badgeAt == null && !e.manual) c.outsideText else c.muted,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Text(fmt(e.at), style = NumberStyle, fontSize = 14.sp, color = c.ink)
-    }
-}
-
-private fun SignalSource.label() = when (this) {
-    SignalSource.GEOFENCE -> "GPS"
-    SignalSource.WIFI -> "Wi-Fi"
-    SignalSource.STID -> "STid"
-    SignalSource.MANUAL -> "Manual"
-}
-
+/** Profile photo with a gold ring showing progress to the next level, and the level badge. */
 @Composable
 private fun Avatar(state: TodayUiState, onClick: () -> Unit) {
     val c = Hadir.colors
+    val t = Hadir.strings
+    val level = state.game.level
+    val progress = if (level.toNext == 0) 0f else (state.game.totalXp - level.startXp).toFloat() / level.toNext
     Box(
         Modifier
-            .size(46.dp)
-            .clip(CircleShape)
-            .background(c.surface)
-            .border(1.5.dp, c.card, CircleShape)
+            .size(58.dp)
             .clickable(onClick = onClick)
-            .semantics { contentDescription = "Profile and settings" },
+            .semantics { contentDescription = t.levelAria(level.number) },
         contentAlignment = Alignment.Center,
     ) {
-        val photo = state.photo
-        if (photo != null) {
-            androidx.compose.foundation.Image(
-                bitmap = photo.asImageBitmap(),
-                contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Text(state.initials.ifEmpty { "H" }, fontWeight = FontWeight.Bold, color = c.insideText, fontSize = 16.sp)
+        if (state.gameOn) {
+            val track = c.track
+            val gold = c.gold
+            Canvas(Modifier.size(58.dp)) {
+                val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                drawArc(track, 0f, 360f, false, style = stroke)
+                drawArc(gold, -90f, 360f * progress.coerceIn(0f, 1f), false, style = stroke)
+            }
+        }
+        Box(Modifier.size(48.dp).clip(CircleShape).background(c.card), contentAlignment = Alignment.Center) {
+            val photo = state.photo
+            if (photo != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = photo.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(state.initials.ifEmpty { "H" }, fontWeight = FontWeight.Bold, color = c.insideText, fontSize = 16.sp)
+            }
+        }
+        if (state.gameOn) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 2.dp, y = 2.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(c.gold),
+                contentAlignment = Alignment.Center,
+            ) { Text("${level.number}", color = c.onGold, fontSize = 12.sp, fontWeight = FontWeight.Bold, style = NumberStyle) }
         }
     }
 }
@@ -411,37 +616,38 @@ private fun Avatar(state: TodayUiState, onClick: () -> Unit) {
 @Composable
 private fun SetupBanner(onOpenSettings: () -> Unit) {
     val c = Hadir.colors
-    GlassCard {
+    val t = Hadir.strings
+    V2Card {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconDisc(Icons.Filled.LocationOn, c.gold.copy(alpha = 0.22f), c.outsideText, size = 40)
+            IconDisc(Icons.Filled.LocationOn, c.goldTint, c.insideText, size = 40)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Finish setup", fontWeight = FontWeight.SemiBold, color = c.ink)
-                Text("Set your office and allow location so Hadir can track you automatically.", fontSize = 12.sp, color = c.muted)
+                Text(t.setupTitle, fontWeight = FontWeight.SemiBold, color = c.ink)
+                Text(t.setupText, fontSize = 12.sp, color = c.muted)
             }
             Spacer(Modifier.width(8.dp))
             Button(
                 onClick = onOpenSettings,
                 shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = c.button, contentColor = c.buttonInk),
-            ) { Text("Set up") }
+                colors = ButtonDefaults.buttonColors(containerColor = c.gold, contentColor = c.onGold),
+            ) { Text(t.setupButton, fontWeight = FontWeight.Bold) }
         }
     }
 }
 
+/** Debug build only: simulate signals. Not translated on purpose. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TestSignals(onEvent: (TodayEvent) -> Unit) {
     val c = Hadir.colors
-    GlassCard {
+    V2Card {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Test signals (debug build)", fontWeight = FontWeight.SemiBold, color = c.ink)
-            Text("Simulate signals while testing. GPS is live from M2; STid and Wi-Fi arrive in M3.", fontSize = 12.sp, color = c.muted)
+            Text("Test signals (test app)", fontWeight = FontWeight.SemiBold, color = c.ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     "Enter (GPS)" to TodayEvent.TestSignal(SignalSource.GEOFENCE, SignalKind.ENTER),
                     "Exit (GPS)" to TodayEvent.TestSignal(SignalSource.GEOFENCE, SignalKind.EXIT),
-                    "Badge (STid)" to TodayEvent.TestSignal(SignalSource.STID, SignalKind.BADGE),
+                    "Badge" to TodayEvent.TestSignal(SignalSource.STID, SignalKind.BADGE),
                     "Wi-Fi on" to TodayEvent.TestSignal(SignalSource.WIFI, SignalKind.ENTER),
                 ).forEach { (label, ev) ->
                     OutlinedButton(onClick = { onEvent(ev) }, border = BorderStroke(1.dp, c.border)) { Text(label, color = c.ink) }
@@ -461,70 +667,66 @@ private fun AddEventSheet(
     onSave: (Direction, Instant, String, String?) -> Unit,
 ) {
     val c = Hadir.colors
+    val t = Hadir.strings
     var dir by remember { mutableStateOf(initialDirection) }
     var at by remember { mutableStateOf(now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES)) }
-    var reason by remember { mutableStateOf("Forgot to badge") }
+    var reason by remember { mutableStateOf(t.reasons.first()) }
     var note by remember { mutableStateOf("") }
+    val time = Formats.time(at.atZone(zone).toLocalTime())
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.card) {
         Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Add a missed event", style = MaterialTheme.typography.headlineLarge.copy(fontSize = 22.sp))
+            Text(t.addMissed, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 22.sp), color = c.ink)
+            Text(Formats.dayLong(Hadir.lang, at.atZone(zone).toLocalDate()), color = c.ink2, fontSize = 14.sp)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 Direction.entries.forEachIndexed { i, d ->
                     SegmentedButton(
                         selected = dir == d,
                         onClick = { dir = d },
                         shape = SegmentedButtonDefaults.itemShape(i, Direction.entries.size),
-                    ) { Text(if (d == Direction.IN) "Entered" else "Left") }
+                        colors = SegmentedButtonDefaults.colors(
+                            activeContainerColor = if (d == Direction.IN) c.gold else c.outside,
+                            activeContentColor = c.onGold,
+                            inactiveContainerColor = Color.Transparent,
+                            inactiveContentColor = c.ink2,
+                        ),
+                    ) { Text(if (d == Direction.IN) t.entry else t.exit, fontWeight = FontWeight.SemiBold) }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { at = at.minusSeconds(60) }) { Text("−") }
+                OutlinedButton(onClick = { at = at.minusSeconds(60) }, border = BorderStroke(1.dp, c.border)) { Text("−", color = c.ink, fontSize = 20.sp) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(at.atZone(zone).format(HM), style = NumberStyle.merge(TextStyle(fontSize = 44.sp)))
-                    Text("Tap − or + to adjust", fontSize = 12.sp, color = c.muted)
+                    Text(time, style = NumberStyle.merge(TextStyle(fontSize = 44.sp, fontWeight = FontWeight.Bold)), color = c.ink)
+                    Text(t.adjustHint, fontSize = 12.sp, color = c.muted)
                 }
-                OutlinedButton(onClick = { at = at.plusSeconds(60) }) { Text("+") }
+                OutlinedButton(onClick = { at = at.plusSeconds(60) }, border = BorderStroke(1.dp, c.border)) { Text("+", color = c.ink, fontSize = 20.sp) }
             }
+            Text(t.whatHappened, color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Forgot to badge", "Reader not working", "Phone was off", "Other").forEach { r ->
-                    FilterChip(selected = reason == r, onClick = { reason = r }, label = { Text(r) })
+                t.reasons.forEach { r ->
+                    FilterChip(
+                        selected = reason == r,
+                        onClick = { reason = r },
+                        label = { Text(r) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = c.button, selectedLabelColor = c.buttonInk, labelColor = c.ink2,
+                        ),
+                    )
                 }
             }
-            OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
-            Text("Saved as a manual fix — marked in your log and exports", fontSize = 12.sp, color = c.muted)
-            Button(
-                onClick = { onSave(dir, at, reason, note) },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = CircleShape,
-            ) { Text("Save event", fontWeight = FontWeight.SemiBold) }
+            OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text(t.noteOptional) }, modifier = Modifier.fillMaxWidth())
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(12.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Icon(Icons.Filled.Edit, null, tint = c.gold, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(t.manualNote, fontSize = 13.sp, color = c.ink2)
+            }
+            HButton(t.saveEvent(dir == Direction.IN, time), onClick = { onSave(dir, at, reason, note) }, kind = ButtonKind.GOLD)
         }
     }
 }
-
-@Composable
-private fun GlassCard(content: @Composable () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Hadir.colors.surface)
-            .border(1.dp, Hadir.colors.line, RoundedCornerShape(22.dp)),
-    ) { content() }
-}
-
-@Composable
-private fun Tile(label: String, value: String, color: Color, modifier: Modifier) {
-    Box(modifier.clip(RoundedCornerShape(18.dp)).background(Hadir.colors.surface).padding(horizontal = 10.dp, vertical = 12.dp)) {
-        Column {
-            FitText(label, fontSize = 12.sp, color = Hadir.colors.muted)
-            FitText(value, fontSize = 18.sp, style = NumberStyle, color = color)
-        }
-    }
-}
-
-@Composable
-private fun Label(text: String) = Text(text, fontSize = 12.sp, color = Hadir.colors.muted)
 
 @Composable
 private fun IconDisc(icon: ImageVector, bg: Color, tint: Color, size: Int = 44) {
@@ -532,4 +734,3 @@ private fun IconDisc(icon: ImageVector, bg: Color, tint: Color, size: Int = 44) 
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size((size / 2).dp))
     }
 }
-

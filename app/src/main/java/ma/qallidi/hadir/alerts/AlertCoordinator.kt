@@ -15,6 +15,11 @@ import ma.qallidi.hadir.domain.engine.DayCalculator
 import ma.qallidi.hadir.domain.engine.DurationFormatter
 import ma.qallidi.hadir.domain.engine.FusionChange
 import ma.qallidi.hadir.domain.model.Direction
+import ma.qallidi.hadir.domain.model.PresenceEvent
+import ma.qallidi.hadir.domain.game.GameEngine
+import ma.qallidi.hadir.domain.game.Celebrations
+import ma.qallidi.hadir.i18n.Formats
+import ma.qallidi.hadir.i18n.strings
 import java.time.Clock
 import java.time.ZoneId
 import javax.inject.Inject
@@ -37,16 +42,40 @@ class AlertCoordinator @Inject constructor(
 ) {
     private val lock = Mutex()
 
+    /** v2 celebration: one short double buzz when a goal is earned. No sound, nothing on screen. */
+    private fun celebrate(xp: Int, s: AppSettings) {
+        if (xp <= 0 || s.celebrations != Celebrations.VIBRATE) return
+        runCatching {
+            val v = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                context.getSystemService(android.os.VibratorManager::class.java).defaultVibrator
+            } else {
+                @Suppress("DEPRECATION") context.getSystemService(android.os.Vibrator::class.java)
+            }
+            v.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 60, 80, 60), -1))
+        }
+    }
+
     suspend fun refresh(change: FusionChange?) = lock.withLock {
         val s = settings.current()
+        val t = s.language.strings()
+        notifier.createChannels(t)
         val now = clock.instant()
         val events = repo.eventsOn(repo.dayOf(now))
 
+        // v2 game: a badged first entry before the on-time limit earns the on-time goal.
+        fun xpFor(e: PresenceEvent): Int {
+            val first = events.firstOrNull { it.direction == Direction.IN }
+            val onTime = s.gameRules().onTimeBefore
+            return if (s.gameEnabled && e.direction == Direction.IN && e.badgeAt != null && !e.manual && first?.at == e.at &&
+                e.at.atZone(zone).toLocalTime().isBefore(onTime)
+            ) GameEngine.XP_PER_GOAL else 0
+        }
+
         if (s.alertMove) {
             when (change) {
-                is FusionChange.Added -> change.event.let { notifier.move(it.direction == Direction.IN, it.at, it.badgeAt != null) }
+                is FusionChange.Added -> change.event.let { notifier.move(it.direction == Direction.IN, it.at, it.badgeAt != null, t, xpFor(it)); celebrate(xpFor(it), s) }
                 is FusionChange.Merged -> if (change.before.badgeAt == null && change.after.badgeAt != null) {
-                    change.after.let { notifier.move(it.direction == Direction.IN, it.at, true) }
+                    change.after.let { notifier.move(it.direction == Direction.IN, it.at, true, t, xpFor(it)); celebrate(xpFor(it), s) }
                 }
                 else -> Unit
             }
@@ -62,7 +91,7 @@ class AlertCoordinator @Inject constructor(
         val last = events.lastOrNull()
         val finished = DayCalculator.summarize(events, now, zone, rules).finished
         // No running timer once the day is done (left after reaching the target).
-        if (last == null || finished) notifier.cancelTracking() else notifier.tracking(last.direction == Direction.IN, last.at)
+        if (last == null || finished) notifier.cancelTracking() else notifier.tracking(last.direction == Direction.IN, last.at, t)
 
         scheduler.replaceAll(AlertPlanner.plan(events, now, zone, rules).filter { s.enabled(it.type) })
         Widgets.updateAll(context)
@@ -74,16 +103,16 @@ class AlertCoordinator @Inject constructor(
         val events = repo.eventsOn(repo.dayOf(now))
         val rules = calendar.rulesFor(repo.dayOf(now))
         if (s.enabled(type) && AlertPlanner.isDue(type, events, now, zone, rules)) {
+            val t = s.language.strings()
             val summary = DayCalculator.summarize(events, now, zone, rules)
             val lunch = summary.lunch?.duration
             val text = when (type) {
-                AlertType.LUNCH_WARNING ->
-                    "${DurationFormatter.minutes(rules.lunchLimit.minus(lunch ?: rules.lunchLimit))} left of your lunch break"
-                AlertType.LUNCH_EXCEEDED -> "You've been out ${DurationFormatter.minutes(lunch ?: rules.lunchLimit)}"
-                AlertType.TARGET_REACHED -> "${DurationFormatter.hoursMinutes(summary.inside)} inside today. You can go home."
-                AlertType.MISSED_BADGE -> "No STid badge after your last move. Badge now or fix it in Hadir."
+                AlertType.LUNCH_WARNING -> t.lunchLeftText(rules.lunchLimit.minus(lunch ?: rules.lunchLimit).toMinutes().toInt().coerceAtLeast(0))
+                AlertType.LUNCH_EXCEEDED -> t.lunchOutText((lunch ?: rules.lunchLimit).toMinutes().toInt())
+                AlertType.TARGET_REACHED -> t.targetText(Formats.hm(t.lang, summary.inside.toMinutes().toInt()))
+                AlertType.MISSED_BADGE -> t.missedText
             }
-            notifier.alert(type, text)
+            notifier.alert(type, text, t)
         }
         refresh(null)
     }

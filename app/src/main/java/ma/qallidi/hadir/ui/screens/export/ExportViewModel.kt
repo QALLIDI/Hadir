@@ -25,6 +25,7 @@ import ma.qallidi.hadir.domain.engine.HrMatcher
 import ma.qallidi.hadir.domain.model.PeriodTotals
 import ma.qallidi.hadir.evidence.ExportRequest
 import ma.qallidi.hadir.evidence.ReportExporter
+import ma.qallidi.hadir.i18n.strings
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -123,13 +124,13 @@ class ExportViewModel @Inject constructor(
                 }
                 val request = ExportRequest(from, to, settings.current().exportName, days, events, comparison)
                 when (format) {
-                    ExportFormat.PDF -> ReportExporter.pdf(context, request, zone)
+                    ExportFormat.PDF -> ReportExporter.pdf(context, request, zone, settings.current().language.strings())
                     ExportFormat.CSV -> ReportExporter.csv(context, request, zone)
                 }
             }
             ReportExporter.share(context, file, if (format == ExportFormat.PDF) "application/pdf" else "text/csv")
         } catch (e: Exception) {
-            error.value = "Couldn't create the file: ${e.message ?: e.javaClass.simpleName}"
+            error.value = e.message ?: e.javaClass.simpleName
         } finally {
             busy.value = false
         }

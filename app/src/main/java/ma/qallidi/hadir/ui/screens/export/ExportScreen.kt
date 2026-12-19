@@ -33,13 +33,17 @@ import ma.qallidi.hadir.ui.components.HadirCard
 import ma.qallidi.hadir.ui.components.HadirScreen
 import ma.qallidi.hadir.ui.components.SectionTitle
 import ma.qallidi.hadir.ui.components.StatRow
-import ma.qallidi.hadir.ui.components.hm
-import ma.qallidi.hadir.ui.components.signedHm
+import ma.qallidi.hadir.ui.components.hmL
+import ma.qallidi.hadir.ui.components.signedHmL
+import ma.qallidi.hadir.ui.components.HButton
+import ma.qallidi.hadir.ui.components.ButtonKind
+import ma.qallidi.hadir.i18n.Formats
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.SwitchDefaults
 import ma.qallidi.hadir.ui.theme.Hadir
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val D = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
 @Composable
 fun ExportRoute(onBack: () -> Unit, vm: ExportViewModel = hiltViewModel()) {
@@ -51,64 +55,67 @@ fun ExportRoute(onBack: () -> Unit, vm: ExportViewModel = hiltViewModel()) {
 @Composable
 private fun ExportScreen(state: ExportUiState, vm: ExportViewModel, onBack: () -> Unit) {
     val c = Hadir.colors
+    val t = Hadir.strings
+    val lang = Hadir.lang
     var name by remember(state.name) { mutableStateOf(state.name) }
-    HadirScreen("Export evidence", onBack = onBack) {
-        SectionTitle("Period", "${state.from.format(D)} → ${state.to.format(D)}")
+    HadirScreen(t.exportTitle, onBack = onBack) {
+        SectionTitle(t.period, "${Formats.date(lang, state.from)} → ${Formats.date(lang, state.to)}")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ExportPeriod.entries.forEach { p ->
-                FilterChip(selected = state.period == p, onClick = { vm.setPeriod(p) }, label = { Text(p.label) })
+                FilterChip(
+                    selected = state.period == p,
+                    onClick = { vm.setPeriod(p) },
+                    label = { Text(t.periods[p.ordinal]) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.gold, selectedLabelColor = c.onGold, labelColor = c.ink2),
+                )
             }
         }
         HadirCard {
             Column(Modifier.padding(vertical = 8.dp)) {
-                StatRow("Days" to "${state.days}", "Inside" to hm(state.totals.insideMinutes), "Balance" to signedHm(state.totals.balanceMinutes))
+                StatRow(t.daysLabel to "${state.days}", t.insideLabel to hmL(state.totals.insideMinutes), t.balance to signedHmL(state.totals.balanceMinutes))
             }
         }
 
-        SectionTitle("Report")
+        SectionTitle(t.report)
         HadirCard {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Your name on the report") },
+                    label = { Text(t.nameOnReport) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = { TextButton(onClick = { vm.setName(name) }, enabled = name != state.name) { Text("Save") } },
+                    trailingIcon = { TextButton(onClick = { vm.setName(name) }, enabled = name != state.name) { Text(t.save) } },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Add comparison with HR", color = c.ink)
+                        Text(t.addHr, color = c.ink)
                         Text(
-                            if (state.hasHrReport) "Uses the last imported HR report" else "Import an HR report first (History › Compare)",
+                            if (state.hasHrReport) t.hrUses else t.hrFirst,
                             fontSize = 12.sp, color = c.muted,
                         )
                     }
-                    Switch(checked = state.includeHr && state.hasHrReport, enabled = state.hasHrReport, onCheckedChange = { vm.setIncludeHr(it) })
+                    Switch(
+                        checked = state.includeHr && state.hasHrReport, enabled = state.hasHrReport, onCheckedChange = { vm.setIncludeHr(it) },
+                        colors = SwitchDefaults.colors(checkedTrackColor = c.gold, checkedThumbColor = c.onGold),
+                    )
                 }
                 Text(
-                    "Each day: arrival, lunch, departure, time inside, target and balance. Manual entries are marked. " +
-                        "The CSV adds every entry and exit with its sources.",
+                    t.reportNote,
                     fontSize = 12.sp, color = c.muted,
                 )
             }
         }
 
-        state.error?.let { Text(it, color = c.outsideText, fontSize = 13.sp) }
+        state.error?.let { Text(t.fileError(it), color = c.outsideText, fontSize = 13.sp) }
 
-        Button(
+        HButton(
+            if (state.busy) t.preparing else t.sharePdf,
             onClick = { vm.export(ExportFormat.PDF) },
             enabled = !state.busy && state.days > 0,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = c.button, contentColor = c.buttonInk),
-        ) { Text(if (state.busy) "Preparing…" else "Share PDF", fontWeight = FontWeight.SemiBold) }
-        OutlinedButton(
-            onClick = { vm.export(ExportFormat.CSV) },
-            enabled = !state.busy && state.days > 0,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = CircleShape,
-        ) { Text("Share CSV (Excel)", color = c.ink) }
-        Text("Files stay on your phone until you share them.", fontSize = 12.sp, color = c.muted)
+            kind = ButtonKind.GOLD,
+        )
+        HButton(t.shareCsv, onClick = { vm.export(ExportFormat.CSV) }, enabled = !state.busy && state.days > 0, kind = ButtonKind.OUTLINE)
+        Text(t.filesStay, fontSize = 12.sp, color = c.muted)
     }
 }

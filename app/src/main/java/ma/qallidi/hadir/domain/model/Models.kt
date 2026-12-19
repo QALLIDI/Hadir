@@ -2,6 +2,7 @@ package ma.qallidi.hadir.domain.model
 
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 
 enum class Direction { IN, OUT }
@@ -38,9 +39,15 @@ data class WorkRules(
     val minLunch: Duration = Duration.ofMinutes(15),
     val flapThreshold: Duration = Duration.ofMinutes(3),
     val mergeWindow: Duration = Duration.ofMinutes(5),
+    /** A badge this soon after an entry or exit that was only detected (GPS, Wi-Fi) is that same move. */
+    val badgeConfirmWindow: Duration = Duration.ofMinutes(20),
     val missedBadgeDelay: Duration = Duration.ofMinutes(2),
     /** False on Ramadan days: no lunch alerts and no lunch added to "day done at". */
     val expectLunch: Boolean = true,
+    /** Days the user ended early with "Finish the day" (before reaching the target). */
+    val endedDays: Set<LocalDate> = emptySet(),
+    /** This day was ended early: once outside, the day is finished whatever the hours. */
+    val dayEnded: Boolean = false,
 )
 
 data class Interval(val start: Instant, val end: Instant, val open: Boolean) {
@@ -56,6 +63,6 @@ data class DaySummary(
     val remaining: Duration,
     val doneAt: Instant?,
     val lunchIncludedInDoneAt: Boolean,
-    /** Left after reaching the target: the day is over, so no timer runs and outside time stops counting. */
+    /** Left after reaching the target, or ended early with "Finish the day": no timer runs and outside time stops counting. */
     val finished: Boolean = false,
 )

@@ -9,6 +9,7 @@ import android.service.quicksettings.TileService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ma.qallidi.hadir.i18n.strings
 import ma.qallidi.hadir.domain.model.PresenceEvent
 import java.time.ZoneId
 import ma.qallidi.hadir.MainActivity
@@ -26,22 +27,23 @@ class HadirTileService : TileService() {
         deps.scope().launch {
             val now = deps.clock().instant()
             val last = deps.presence().eventsOn(deps.presence().dayOf(now)).lastOrNull()
-            withContext(Dispatchers.Main) { show(last, deps.zone()) }
+            val t = deps.settings().current().language.strings()
+            withContext(Dispatchers.Main) { show(last, deps.zone(), t) }
         }
     }
 
-    private fun show(last: PresenceEvent?, zone: ZoneId) {
+    private fun show(last: PresenceEvent?, zone: ZoneId, t: ma.qallidi.hadir.i18n.Strings) {
         val tile = qsTile ?: return
         tile.icon = Icon.createWithResource(this@HadirTileService, R.drawable.ic_stat_hadir)
         tile.label = "Hadir"
         if (last == null) {
             tile.state = Tile.STATE_INACTIVE
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = "Add an event"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = t.tileAdd
         } else {
             val inside = last.direction == Direction.IN
             tile.state = if (inside) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = (if (inside) "Inside · " else "Outside · ") +
+                tile.subtitle = (if (inside) t.insideShort else t.outsideShort) + " · " +
                     last.at.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
             }
         }

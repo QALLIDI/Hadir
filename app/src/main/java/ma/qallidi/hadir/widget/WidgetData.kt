@@ -4,6 +4,10 @@ import android.content.Context
 import ma.qallidi.hadir.di.receiverEntryPoint
 import ma.qallidi.hadir.domain.engine.DayCalculator
 import ma.qallidi.hadir.domain.engine.DayPlanner
+import ma.qallidi.hadir.i18n.Formats
+import ma.qallidi.hadir.i18n.Strings
+import ma.qallidi.hadir.i18n.StringsEn
+import ma.qallidi.hadir.i18n.strings
 import java.time.Instant
 import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
@@ -22,6 +26,11 @@ data class WidgetData(
     val monthBalance: Int,
     val dayLabel: String?,
     val finished: Boolean = false,
+    val strings: Strings = StringsEn,
+    /** v2 game; 0 when points and streaks are off. */
+    val streak: Int = 0,
+    val xpToday: Int = 0,
+    val gameOn: Boolean = false,
 ) {
     val progress: Float get() = if (targetMinutes == 0) 0f else (insideMinutes.toFloat() / targetMinutes).coerceIn(0f, 1f)
 
@@ -36,6 +45,9 @@ data class WidgetData(
             val rules = d.calendar().rulesFor(today)
             val s = DayCalculator.summarize(events, now, zone, rules)
             val month = d.history().load(today.with(TemporalAdjusters.firstDayOfMonth()), today)
+            val settings = d.settings().current()
+            val t = settings.language.strings()
+            val game = if (settings.gameEnabled) runCatching { d.game().current() }.getOrNull() else null
             return WidgetData(
                 hasEvents = events.isNotEmpty(),
                 inside = s.isInside,
@@ -49,10 +61,14 @@ data class WidgetData(
                 monthBalance = DayPlanner.totals(month).balanceMinutes,
                 finished = s.finished,
                 dayLabel = when {
-                    plan.targetMinutes == 0 -> plan.holidayName ?: "Day off"
-                    plan.ramadan -> "Ramadan"
+                    plan.targetMinutes == 0 -> plan.holidayName ?: t.dayOff
+                    plan.ramadan -> t.ramadanTarget(Formats.hm(t.lang, plan.targetMinutes))
                     else -> null
                 },
+                strings = t,
+                streak = game?.streaks?.onTime ?: 0,
+                xpToday = game?.today?.xp ?: 0,
+                gameOn = game != null,
             )
         }
     }

@@ -39,7 +39,8 @@ object DayCalculator {
         val isInside = sorted.lastOrNull()?.direction == Direction.IN
         // Whole minutes everywhere, so "done" + "remaining" always equals the target.
         val insideMinutes = Duration.ofMinutes(inside.toMinutes())
-        val finished = !isInside && sorted.isNotEmpty() && !rules.dailyTarget.isZero && insideMinutes >= rules.dailyTarget
+        val targetReached = !rules.dailyTarget.isZero && insideMinutes >= rules.dailyTarget
+        val finished = !isInside && sorted.isNotEmpty() && (targetReached || rules.dayEnded)
         if (finished) {
             // After the last exit of a finished day you're simply gone home: not "outside", not lunch.
             outs.removeLastOrNull()?.let { outside = outside.minus(it.duration) }

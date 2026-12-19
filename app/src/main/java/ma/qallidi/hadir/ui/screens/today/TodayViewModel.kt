@@ -21,7 +21,9 @@ import ma.qallidi.hadir.data.weather.WeatherRepository
 import ma.qallidi.hadir.domain.model.WeatherNow
 import ma.qallidi.hadir.data.repository.CalendarRepository
 import ma.qallidi.hadir.domain.engine.DayPlanner
-import ma.qallidi.hadir.domain.model.DayType
+import ma.qallidi.hadir.domain.model.DayPlan
+import ma.qallidi.hadir.domain.game.GameState
+import ma.qallidi.hadir.data.repository.GameRepository
 import ma.qallidi.hadir.data.repository.PresenceRepository
 import ma.qallidi.hadir.signals.SignalRecorder
 import ma.qallidi.hadir.domain.engine.DayCalculator
@@ -46,17 +48,23 @@ data class TodayUiState(
     val summary: DaySummary,
     val missedBadge: PresenceEvent?,
     val hasWorkplace: Boolean = true,
-    /** "Ramadan · 6h target", "Holiday · Throne Day"… null on a normal work day. */
-    val dayLabel: String? = null,
+    /** Today's plan (holiday, leave, Ramadan…); the screen words it in the app language. */
+    val plan: DayPlan? = null,
     val photo: Bitmap? = null,
     val initials: String = "",
     val weather: WeatherNow? = null,
+    val game: GameState = GameState.EMPTY,
+    val gameOn: Boolean = true,
+    val goals: Int = 3,
+    val onTimeBefore: java.time.LocalTime = java.time.LocalTime.of(9, 0),
 )
 
 sealed interface TodayEvent {
     /** Debug-only buttons until real detection lands (M2 geofence, M3 STid + Wi-Fi). */
     data class TestSignal(val source: SignalSource, val kind: SignalKind) : TodayEvent
     data class AddManual(val direction: Direction, val at: Instant, val reason: String, val note: String?) : TodayEvent
+    /** "Finish the day" before the target (or undo it). */
+    data class SetDayEnded(val ended: Boolean) : TodayEvent
 }
 
 @HiltViewModel
@@ -67,6 +75,7 @@ class TodayViewModel @Inject constructor(
     private val calendar: CalendarRepository,
     photo: ProfilePhoto,
     weather: WeatherRepository,
+    game: GameRepository,
     private val clock: Clock,
     private val zone: ZoneId,
 ) : ViewModel() {
@@ -84,9 +93,9 @@ class TodayViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { repo.observeDay(it) }
 
-    private val extras = combine(photo.photo, weather.current) { p, w -> p to w }
+    private val extras = combine(photo.photo, weather.current, game.state) { p, w, g -> Triple(p, w, g) }
 
-    val state: StateFlow<TodayUiState> = combine(ticker, dayEvents, settings.settings, calendar.context, extras) { now, events, appSettings, ctx, (pic, w) ->
+    val state: StateFlow<TodayUiState> = combine(ticker, dayEvents, settings.settings, calendar.context, extras) { now, events, appSettings, ctx, (pic, w, g) ->
         val plan = ctx.plan(repo.dayOf(now))
         val rules = DayPlanner.rulesFor(plan, appSettings.rules())
         TodayUiState(
@@ -97,18 +106,14 @@ class TodayViewModel @Inject constructor(
             summary = DayCalculator.summarize(events, now, zone, rules),
             missedBadge = events.lastOrNull()?.takeIf { FusionEngine.missedBadgeDue(it, now, rules) },
             hasWorkplace = appSettings.workplace != null,
-            dayLabel = when {
-                plan.type == DayType.HOLIDAY -> "Holiday" + (plan.holidayName?.let { " · $it" } ?: "")
-                plan.type == DayType.OFF -> "Day off"
-                plan.type == DayType.LEAVE -> "Leave"
-                plan.type == DayType.SICK -> "Sick leave"
-                plan.type == DayType.REMOTE -> "Remote day"
-                plan.ramadan -> "Ramadan · ${plan.targetMinutes / 60}h${(plan.targetMinutes % 60).toString().padStart(2, '0')} target"
-                else -> null
-            },
+            plan = plan,
             photo = pic,
             initials = appSettings.exportName.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() },
             weather = w.takeIf { appSettings.weatherSky },
+            game = g,
+            gameOn = appSettings.gameEnabled,
+            goals = appSettings.dailyGoals,
+            onTimeBefore = appSettings.gameRules().onTimeBefore,
         )
     }.stateIn(
         viewModelScope,
@@ -124,6 +129,7 @@ class TodayViewModel @Inject constructor(
             when (event) {
                 is TodayEvent.TestSignal -> recorder.record(Signal(event.source, event.kind, clock.instant()))
                 is TodayEvent.AddManual -> recorder.addManual(event.direction, event.at, event.reason, event.note)
+                is TodayEvent.SetDayEnded -> recorder.setDayEnded(repo.dayOf(clock.instant()), event.ended)
             }
         }
     }

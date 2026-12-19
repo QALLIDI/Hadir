@@ -22,6 +22,14 @@ val Inter = FontFamily(
     Font(R.font.inter_semibold, FontWeight.SemiBold),
 )
 
+/** Arabic (design: Cairo), headings and body. */
+val Cairo = FontFamily(
+    Font(R.font.cairo_regular, FontWeight.Normal),
+    Font(R.font.cairo_regular, FontWeight.Medium),
+    Font(R.font.cairo_semibold, FontWeight.SemiBold),
+    Font(R.font.cairo_bold, FontWeight.Bold),
+)
+
 val Headline = Urbanist
 
 /**
@@ -32,23 +40,29 @@ val NumberStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold
 
 private val base = Typography()
 
-private fun TextStyle.inter() = copy(fontFamily = Inter)
-private fun TextStyle.urbanist() = copy(fontFamily = Urbanist, fontWeight = FontWeight.Bold)
+/** v2 type scale: Urbanist titles + Inter body for English and French, Cairo for Arabic. Numbers keep [NumberStyle]. */
+fun hadirTypography(lang: ma.qallidi.hadir.i18n.Lang): Typography {
+    val head = if (lang.rtl) Cairo else Urbanist
+    val body = if (lang.rtl) Cairo else Inter
+    fun TextStyle.b() = copy(fontFamily = body)
+    fun TextStyle.h() = copy(fontFamily = head, fontWeight = FontWeight.Bold)
+    return Typography(
+        displayLarge = base.displayLarge.h(),
+        displayMedium = base.displayMedium.h(),
+        displaySmall = base.displaySmall.h(),
+        headlineLarge = TextStyle(fontFamily = head, fontWeight = FontWeight.Bold, fontSize = 30.sp, letterSpacing = (-0.3).sp),
+        headlineMedium = base.headlineMedium.h(),
+        headlineSmall = base.headlineSmall.h(),
+        titleLarge = base.titleLarge.h(),
+        titleMedium = TextStyle(fontFamily = body, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+        titleSmall = base.titleSmall.b(),
+        bodyLarge = base.bodyLarge.b(),
+        bodyMedium = TextStyle(fontFamily = body, fontSize = 14.sp),
+        bodySmall = TextStyle(fontFamily = body, fontSize = 12.sp),
+        labelLarge = TextStyle(fontFamily = body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
+        labelMedium = base.labelMedium.b(),
+        labelSmall = base.labelSmall.b(),
+    )
+}
 
-val HadirTypography = Typography(
-    displayLarge = base.displayLarge.urbanist(),
-    displayMedium = base.displayMedium.urbanist(),
-    displaySmall = base.displaySmall.urbanist(),
-    headlineLarge = TextStyle(fontFamily = Urbanist, fontWeight = FontWeight.Bold, fontSize = 32.sp, letterSpacing = (-0.4).sp),
-    headlineMedium = base.headlineMedium.urbanist(),
-    headlineSmall = base.headlineSmall.urbanist(),
-    titleLarge = base.titleLarge.urbanist(),
-    titleMedium = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-    titleSmall = base.titleSmall.inter(),
-    bodyLarge = base.bodyLarge.inter(),
-    bodyMedium = TextStyle(fontFamily = Inter, fontSize = 14.sp),
-    bodySmall = TextStyle(fontFamily = Inter, fontSize = 12.sp),
-    labelLarge = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
-    labelMedium = base.labelMedium.inter(),
-    labelSmall = base.labelSmall.inter(),
-)
+val HadirTypography = hadirTypography(ma.qallidi.hadir.i18n.Lang.EN)

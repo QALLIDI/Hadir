@@ -42,7 +42,27 @@ class FusionEngineTest {
         val e = replay(gpsIn("08:45"), badge("08:46"))
         assertEquals(1, e.size)
         assertEquals(at("08:46"), e[0].badgeAt)
+        assertEquals(at("08:46"), e[0].at)
         assertEquals(setOf(SignalSource.GEOFENCE, SignalSource.STID), e[0].sources)
+    }
+
+    @Test fun `badge time replaces the time GPS detected`() {
+        val e = replay(gpsIn("08:41"), badge("08:47"), gpsOut("12:31"), badge("12:33"))
+        assertEquals(listOf(at("08:47"), at("12:33")), e.map { it.at })
+        assertEquals(listOf(Direction.IN, Direction.OUT), e.map { it.direction })
+    }
+
+    @Test fun `GPS entry long before the badge is moved to the badge, not turned into an exit`() {
+        val e = replay(gpsIn("08:33"), badge("08:47"))
+        assertEquals(1, e.size)
+        assertEquals(Direction.IN, e[0].direction)
+        assertEquals(at("08:47"), e[0].at)
+    }
+
+    @Test fun `a later badge does not move an event that is already badged`() {
+        val e = replay(badge("08:47"), wifiIn("08:49"))
+        assertEquals(1, e.size)
+        assertEquals(at("08:47"), e[0].at)
     }
 
     @Test fun `badge before geofence exit becomes the exit`() {

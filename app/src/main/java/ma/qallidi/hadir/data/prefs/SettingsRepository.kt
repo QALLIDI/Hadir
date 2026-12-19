@@ -25,8 +25,11 @@ import ma.qallidi.hadir.domain.engine.HrColumnMapping
 import ma.qallidi.hadir.domain.engine.OfficePlaces
 import ma.qallidi.hadir.domain.model.ScheduleSettings
 import ma.qallidi.hadir.domain.model.WorkRules
+import ma.qallidi.hadir.domain.game.Celebrations
+import ma.qallidi.hadir.i18n.AppLanguage
 import java.time.DayOfWeek
 import java.time.Duration
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,7 +52,7 @@ data class Workplace(val lat: Double, val lng: Double, val radiusM: Int)
 data class AppSettings(
     val workplace: Workplace? = null,
     val targetMinutes: Int = 480,
-    val lunchLimitMinutes: Int = 60,
+    val lunchLimitMinutes: Int = 30,
     val lunchWarningMinutes: Int = 10,
     val missedBadgeMinutes: Int = 2,
     val alertMove: Boolean = true,
@@ -81,8 +84,24 @@ data class AppSettings(
     /** Exact spots: STid reader, my desk, company door after the reader. */
     val places: OfficePlaces = OfficePlaces(),
     val weatherSky: Boolean = true,
+    /** ISO dates the user ended early with "Finish the day". */
+    val endedDays: Set<String> = emptySet(),
+    /** v2: language of the whole app (screens, notifications, widgets). */
+    val language: AppLanguage = AppLanguage.SYSTEM,
+    /** v2: points, streaks, goals and trophies. Off hides every game element; nothing is lost. */
+    val gameEnabled: Boolean = true,
+    /** v2: how many daily goals are shown (1–3). */
+    val dailyGoals: Int = 3,
+    /** v2: "Arrive on time" means a badged first entry before this time (minutes after midnight). */
+    val onTimeBeforeMinutes: Int = 9 * 60,
+    val celebrations: Celebrations = Celebrations.VIBRATE,
 ) {
     fun schedule() = ScheduleSettings(workDays, targetMinutes, ramadanEnabled, ramadanTargetMinutes)
+
+    fun gameRules() = ma.qallidi.hadir.domain.game.GameRules(
+        onTimeBefore = java.time.LocalTime.of(onTimeBeforeMinutes / 60, onTimeBeforeMinutes % 60),
+        goals = dailyGoals,
+    )
 
     fun stidRules() = StidRules(
         packageName = stidPackage.trim().ifEmpty { StidRules.DEFAULT_PACKAGE },
@@ -97,6 +116,7 @@ data class AppSettings(
         lunchLimit = Duration.ofMinutes(lunchLimitMinutes.toLong()),
         lunchWarning = Duration.ofMinutes(lunchWarningMinutes.toLong()),
         missedBadgeDelay = Duration.ofMinutes(missedBadgeMinutes.toLong()),
+        endedDays = endedDays.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.toSet(),
     )
 }
 
@@ -132,7 +152,13 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val exportName = stringPreferencesKey("export_name")
         val hrMapping = stringPreferencesKey("hr_mapping")
         val theme = stringPreferencesKey("theme")
+        val language = stringPreferencesKey("language")
+        val gameOn = booleanPreferencesKey("game_enabled")
+        val dailyGoals = intPreferencesKey("daily_goals")
+        val onTime = intPreferencesKey("on_time_before")
+        val celebrations = stringPreferencesKey("celebrations")
         val weatherSky = booleanPreferencesKey("weather_sky")
+        val endedDays = stringSetPreferencesKey("ended_days")
         val readerOn = booleanPreferencesKey("reader_enabled")
         val readers = stringSetPreferencesKey("readers")
         val readerThreshold = intPreferencesKey("reader_threshold")
@@ -254,6 +280,28 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         context.settingsStore.edit { it[K.theme] = mode.name }
     }
 
+    suspend fun setLanguage(lang: AppLanguage) {
+        context.settingsStore.edit { it[K.language] = lang.name }
+    }
+
+    suspend fun setGame(enabled: Boolean? = null, dailyGoals: Int? = null, onTimeBeforeMinutes: Int? = null, celebrations: Celebrations? = null) {
+        context.settingsStore.edit {
+            enabled?.let { v -> it[K.gameOn] = v }
+            dailyGoals?.let { v -> it[K.dailyGoals] = v.coerceIn(1, 3) }
+            onTimeBeforeMinutes?.let { v -> it[K.onTime] = v.coerceIn(6 * 60, 12 * 60) }
+            celebrations?.let { v -> it[K.celebrations] = v.name }
+        }
+    }
+
+    /** "Finish the day": ends [day] even before the target. Undo with ended = false. Keeps the last 120 days. */
+    suspend fun setDayEnded(day: LocalDate, ended: Boolean) {
+        context.settingsStore.edit {
+            val now = (it[K.endedDays] ?: emptySet())
+            val next = if (ended) now + day.toString() else now - day.toString()
+            it[K.endedDays] = next.sortedDescending().take(120).toSet()
+        }
+    }
+
     suspend fun setWeatherSky(on: Boolean) {
         context.settingsStore.edit { it[K.weatherSky] = on }
     }
@@ -345,6 +393,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             stidIgnoreOngoing = this[K.stidOngoing] ?: true,
             wifiEnabled = this[K.wifiOn] ?: true,
             officeSsids = this[K.ssids] ?: emptySet(),
+            endedDays = this[K.endedDays] ?: emptySet(),
             workDays = this[K.workDays]?.mapNotNull { n -> DayOfWeek.values().firstOrNull { it.name == n } }?.toSet() ?: d.workDays,
             ramadanEnabled = this[K.ramadanOn] ?: true,
             ramadanTargetMinutes = this[K.ramadanTarget] ?: d.ramadanTargetMinutes,
@@ -352,6 +401,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             exportName = this[K.exportName] ?: "",
             hrMapping = parseMapping(this[K.hrMapping]),
             theme = ThemeMode.entries.firstOrNull { it.name == this[K.theme] } ?: ThemeMode.SYSTEM,
+            language = AppLanguage.entries.firstOrNull { it.name == this[K.language] } ?: AppLanguage.SYSTEM,
+            gameEnabled = this[K.gameOn] ?: true,
+            dailyGoals = this[K.dailyGoals] ?: 3,
+            onTimeBeforeMinutes = this[K.onTime] ?: (9 * 60),
+            celebrations = Celebrations.entries.firstOrNull { it.name == this[K.celebrations] } ?: Celebrations.VIBRATE,
             weatherSky = this[K.weatherSky] ?: true,
             readerEnabled = this[K.readerOn] ?: true,
             readers = this[K.readers].orEmpty().mapNotNull { SavedReader.decode(it) }.sortedBy { it.name },

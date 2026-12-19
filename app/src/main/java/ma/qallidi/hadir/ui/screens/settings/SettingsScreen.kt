@@ -100,27 +100,28 @@ fun BadgeRoute(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
         onPauseOrDispose { }
     }
     val c = Hadir.colors
+    val t = Hadir.strings
     val s = state.settings
-    ma.qallidi.hadir.ui.components.HadirScreen("Badge & detection", onBack = onBack) {
+    ma.qallidi.hadir.ui.components.HadirScreen(t.badgeDetection, onBack = onBack) {
         Message(state, vm)
         // Which signals are live right now.
         androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SignalChip("Reader", s.readerEnabled && s.readers.isNotEmpty())
-            SignalChip("STid screen", s.stidEnabled && state.setup.stidScreen)
-            SignalChip("GPS", s.workplace != null && state.setup.backgroundLocation)
-            SignalChip("Wi-Fi", s.wifiEnabled && s.officeSsids.isNotEmpty())
+            SignalChip(t.sigReader, s.readerEnabled && s.readers.isNotEmpty())
+            SignalChip(t.sigStid, s.stidEnabled && state.setup.stidScreen)
+            SignalChip(t.sigWifi, s.wifiEnabled && s.officeSsids.isNotEmpty())
+            SignalChip(t.sigGps, s.workplace != null && state.setup.backgroundLocation)
         }
-        Section("Badge reader", "Badging at the office reader records your entry or exit")
+        Section(t.readerTitle, t.readerRule)
         ReaderCard(state, vm)
-        Section("Exact positions", "After a badge, where you go tells Hadir if you came in or left")
+        Section(t.placesTitle, t.placesSub)
         PlacesCard(state, vm)
         StidCard(state, vm)
-        Section("Office Wi-Fi", "Connecting to it confirms you're inside")
+        Section(t.wifiTitle, t.wifiSub)
         WifiCard(state, vm)
-        Text("Everything here stays on this phone.", fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(t.everythingStays, fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -130,27 +131,45 @@ fun BadgeRoute(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
 fun PrivacyRoute(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val c = Hadir.colors
-    ma.qallidi.hadir.ui.components.HadirScreen("Privacy & backup", onBack = onBack) {
+    val t = Hadir.strings
+    ma.qallidi.hadir.ui.components.HadirScreen(t.privacyBackup, onBack = onBack) {
         Message(state, vm)
         Row(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(c.insideContainer)
+                .background(c.hero)
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Filled.Lock, null, tint = c.insideText, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Stored on this phone only", fontWeight = FontWeight.SemiBold, color = c.ink)
-                Text("No account, no server. Only you can see your log.", fontSize = 12.sp, color = c.ink2)
+                Text(t.storedOnly, fontWeight = FontWeight.SemiBold, color = c.ink)
+                Text(t.storedOnlySub, fontSize = 12.sp, color = c.ink2)
             }
         }
-        Section("Keep everything after a reinstall", null)
+        Section(t.keptTitle, null)
+        Card {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                t.keptItems.forEach { item ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.CheckCircle, null, tint = c.gold, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(item, color = c.ink, fontSize = 14.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Info, null, tint = c.outsideText, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(t.neverKept, color = c.ink2, fontSize = 13.sp)
+                }
+            }
+        }
+        Section(t.keepAfterReinstall, null)
         BackupCard(vm)
         Text(
-            "Location is used on the phone only; the weather sky sends Open-Meteo your office position rounded to ~1 km.",
+            t.weatherPrivacy,
             fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
         )
         Spacer(Modifier.height(8.dp))
@@ -162,9 +181,9 @@ private fun SignalChip(label: String, on: Boolean) {
     val c = Hadir.colors
     Row(
         Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (on) c.insideContainer else Brush.linearGradient(listOf(c.track, c.track)))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (on) c.goldTint else c.track)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(if (on) Icons.Filled.CheckCircle else Icons.Filled.Info, null, tint = if (on) c.insideText else c.muted, modifier = Modifier.size(12.dp))
@@ -183,7 +202,7 @@ private fun Message(state: SettingsUiState, vm: SettingsViewModel) {
                 Icon(Icons.Filled.Info, null, tint = c.insideText, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(msg, color = c.ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = vm::clearMessage) { Text("OK") }
+                TextButton(onClick = vm::clearMessage) { Text(Hadir.strings.ok, color = c.insideText) }
             }
         }
     }
@@ -214,9 +233,11 @@ private fun LinkRow(title: String, sub: String, onClick: () -> Unit) {
 @Composable
 private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onOpenBadge: () -> Unit, onOpenPrivacy: () -> Unit) {
     val c = Hadir.colors
+    val t = Hadir.strings
     val context = LocalContext.current
     val st = state.setup
     val s = state.settings
+    val game by vm.game.collectAsStateWithLifecycle(initialValue = ma.qallidi.hadir.domain.game.GameState.EMPTY)
 
     // The result is re-read in onResume, so the callbacks only need to trigger a refresh.
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.onResume() }
@@ -232,104 +253,112 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onOpen
             .padding(horizontal = ma.qallidi.hadir.ui.components.rememberScreenSpec().gutter, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineLarge, color = c.ink)
+        Text(t.navSettings, style = MaterialTheme.typography.headlineLarge, color = c.ink)
 
-        state.message?.let { msg ->
-            Card {
-                Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Info, null, tint = c.insideText, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(msg, color = c.ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = vm::clearMessage) { Text("OK") }
-                }
-            }
-        }
+        Message(state, vm)
 
-        // 0. Profile and appearance
-        Section("Appearance", null)
-        AppearanceCard(state, vm)
+        // 0. Profile: photo, name, level
+        ProfileCard(state, vm, if (s.gameEnabled) t.levelXp(game.level.number, game.totalXp) else null)
 
         // 1. Setup checklist
-        Section("Setup", if (st.ready && s.workplace != null) "Detection is ready" else "Finish these so Hadir works in the background")
+        Section(t.setup, if (st.ready && s.workplace != null) t.setupReady else t.setupTodo)
         Card {
             Column(Modifier.padding(vertical = 6.dp)) {
                 Step(
-                    "Precise location", "Needed to know when you reach the office", st.fineLocation,
+                    t.stepLocation, t.stepLocationText, st.fineLocation,
                 ) {
                     locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     Step(
-                        "Location all the time",
-                        if (st.fineLocation) "Choose “Allow all the time” so detection works with the app closed" else "Do step 1 first",
+                        t.stepBackground,
+                        if (st.fineLocation) t.stepBackgroundText else t.stepBackgroundFirst,
                         st.backgroundLocation,
                         enabled = st.fineLocation,
                     ) { singleLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    Step("Notifications", "Timer, entries and alerts", st.notifications) {
+                    Step(t.stepNotifications, t.stepNotificationsText, st.notifications) {
                         singleLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    Step("Alerts on time", "Otherwise Android may delay alerts by a few minutes", st.exactAlarms, optional = true) {
+                    Step(t.stepAlarms, t.stepAlarmsText, st.exactAlarms, optional = true) {
                         context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg))
                     }
                 }
                 Step(
-                    "See STid badges",
-                    "Settings opens: Installed apps › Hadir · STid badge › On. If Android says \u201CRestricted setting\u201D: App info › ⋮ › Allow restricted settings.",
+                    t.stepStid,
+                    t.stepStidText,
                     st.stidScreen,
                 ) { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    Step("Nearby devices", "Lets Hadir notice the office STid reader when you badge", st.nearbyDevices) {
+                    Step(t.stepNearby, t.stepNearbyText, st.nearbyDevices) {
                         singleLauncher.launch(Manifest.permission.BLUETOOTH_SCAN)
                     }
                 }
-                Step("No battery limits", "Stops Android from pausing detection", st.batteryUnrestricted, optional = true) {
+                Step(t.stepBattery, t.stepBatteryText, st.batteryUnrestricted, optional = true) {
                     context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
                 }
             }
         }
 
-        // 2. Workplace
-        Section("Workplace", "Stand at the office entrance and use your current location")
+        // 2. Work: rules, workplace, badge
+        Section(t.workRules, t.workRulesSub)
+        Card {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                Stepper(t.dailyTarget, ma.qallidi.hadir.ui.components.hmL(s.targetMinutes)) { d -> vm.setRule(target = s.targetMinutes + d * 15) }
+                Stepper(t.lunchLimit, t.minutes(s.lunchLimitMinutes)) { d -> vm.setRule(lunch = s.lunchLimitMinutes + d * 5) }
+                Stepper(t.lunchWarning, t.minutes(s.lunchWarningMinutes)) { d -> vm.setRule(warning = s.lunchWarningMinutes + d * 5) }
+                Stepper(t.missedAfter, t.minutes(s.missedBadgeMinutes)) { d -> vm.setRule(missed = s.missedBadgeMinutes + d) }
+            }
+        }
+        LinkRow(t.badgeDetection, if (state.settings.readers.isEmpty()) t.badgeLinkSetup else t.badgeLinkReady, onOpenBadge)
+        Section(t.workplace, t.workplaceSub)
         WorkplaceCard(state, vm)
 
-        // 3. Badge and Wi-Fi
-        LinkRow(
-            "Badge & detection",
-            if (state.settings.readers.isEmpty()) "Set up your reader and exact positions" else "Reader, exact positions, Wi-Fi, recent badges",
-            onOpenBadge,
-        )
-
-        // 4. Rules
-        Section("Work rules", "Used for remaining time and alerts")
+        // 3. Game
+        Section(t.game, null)
         Card {
             Column(Modifier.padding(vertical = 6.dp)) {
-                Stepper("Daily target", hm(s.targetMinutes)) { d -> vm.setRule(target = s.targetMinutes + d * 15) }
-                Stepper("Lunch limit", "${s.lunchLimitMinutes} min") { d -> vm.setRule(lunch = s.lunchLimitMinutes + d * 5) }
-                Stepper("Warn before lunch ends", "${s.lunchWarningMinutes} min") { d -> vm.setRule(warning = s.lunchWarningMinutes + d * 5) }
-                Stepper("Missed badge after", "${s.missedBadgeMinutes} min") { d -> vm.setRule(missed = s.missedBadgeMinutes + d) }
+                Toggle(t.gamePoints, s.gameEnabled) { vm.setGame(enabled = it) }
+                if (s.gameEnabled) {
+                    Stepper(t.gameGoals, "${s.dailyGoals}") { d -> vm.setGame(dailyGoals = s.dailyGoals + d) }
+                    Stepper(t.gameOnTime, ma.qallidi.hadir.i18n.Formats.time(java.time.LocalTime.of(s.onTimeBeforeMinutes / 60, s.onTimeBeforeMinutes % 60))) { d ->
+                        vm.setGame(onTimeBeforeMinutes = s.onTimeBeforeMinutes + d * 15)
+                    }
+                    Text(t.celebrations, color = c.ink, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+                    Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ma.qallidi.hadir.domain.game.Celebrations.entries.forEach { m ->
+                            GoldChip(s.celebrations == m, if (m == ma.qallidi.hadir.domain.game.Celebrations.VIBRATE) t.celebVibrate else t.celebOff) {
+                                vm.setGame(celebrations = m)
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        // 5. Alerts
-        Section("Alerts", null)
+        // 4. Alerts
+        Section(t.alerts, null)
         Card {
             Column(Modifier.padding(vertical = 6.dp)) {
-                Toggle("Entered / left the office", s.alertMove) { vm.setAlert(AlertToggle.MOVE, it) }
-                Toggle("Lunch warning and limit", s.alertLunch) { vm.setAlert(AlertToggle.LUNCH, it) }
-                Toggle("Daily target reached", s.alertTarget) { vm.setAlert(AlertToggle.TARGET, it) }
-                Toggle("Missed badge", s.alertMissedBadge) { vm.setAlert(AlertToggle.MISSED_BADGE, it) }
+                Toggle(t.alertMove, s.alertMove) { vm.setAlert(AlertToggle.MOVE, it) }
+                Toggle(t.alertLunch, s.alertLunch) { vm.setAlert(AlertToggle.LUNCH, it) }
+                Toggle(t.alertTarget, s.alertTarget) { vm.setAlert(AlertToggle.TARGET, it) }
+                Toggle(t.alertMissed, s.alertMissedBadge) { vm.setAlert(AlertToggle.MISSED_BADGE, it) }
             }
         }
 
-        // 6. Backup
-        LinkRow("Privacy & backup", "Keep your reader and settings if you reinstall Hadir", onOpenPrivacy)
+        // 5. Appearance: theme, language, weather
+        Section(t.appearance, null)
+        AppearanceCard(state, vm)
+
+        // 6. Privacy & backup
+        LinkRow(t.privacyBackup, t.privacyLink, onOpenPrivacy)
 
         Text(
-            "Your location stays on this phone. Hadir never uploads it.",
+            t.locationFooter,
             fontSize = 12.sp,
             color = c.muted,
             modifier = Modifier.padding(horizontal = 4.dp),
@@ -341,6 +370,7 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onOpen
 @Composable
 private fun WorkplaceCard(state: SettingsUiState, vm: SettingsViewModel) {
     val c = Hadir.colors
+    val t = Hadir.strings
     val wp = state.settings.workplace
     var radius by remember(wp?.radiusM) { mutableFloatStateOf((wp?.radiusM ?: 150).toFloat()) }
     var pasted by remember { mutableStateOf("") }
@@ -349,18 +379,18 @@ private fun WorkplaceCard(state: SettingsUiState, vm: SettingsViewModel) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(if (wp != null) c.inside else c.track),
+                    Modifier.size(40.dp).clip(CircleShape).background(if (wp != null) c.gold else c.track),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Filled.LocationOn, null, tint = if (wp != null) androidx.compose.ui.graphics.Color.White else c.muted) }
+                ) { Icon(Icons.Filled.LocationOn, null, tint = if (wp != null) c.onGold else c.muted) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (wp != null) "Office zone set" else "No office set yet", fontWeight = FontWeight.SemiBold, color = c.ink)
+                    Text(if (wp != null) t.officeSet else t.noOffice, fontWeight = FontWeight.SemiBold, color = c.ink)
                     Text(
                         when {
-                            wp == null -> "Detection starts once this is set"
-                            state.fenceActive == true -> "Detection active · ${String.format(Locale.US, "%.5f, %.5f", wp.lat, wp.lng)}"
-                            state.fenceActive == false -> "Couldn't start detection. Check Google Play services and location."
-                            else -> "Waiting for location permission"
+                            wp == null -> t.startsWhenSet
+                            state.fenceActive == true -> t.detectionActive(String.format(Locale.US, "%.5f, %.5f", wp.lat, wp.lng))
+                            state.fenceActive == false -> t.detectionFailed
+                            else -> t.waitingPermission
                         },
                         fontSize = 12.sp,
                         color = if (state.fenceActive == false) c.outsideText else c.muted,
@@ -372,24 +402,24 @@ private fun WorkplaceCard(state: SettingsUiState, vm: SettingsViewModel) {
                 onClick = { vm.useCurrentLocation() },
                 enabled = !state.busy,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = CircleShape,
+                shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = c.button, contentColor = c.buttonInk),
-            ) { Text(if (state.busy) "Getting your location…" else "Use my current location", fontWeight = FontWeight.SemiBold) }
+            ) { Text(if (state.busy) t.gettingLocation else t.useMyLocation, fontWeight = FontWeight.Bold) }
 
             OutlinedTextField(
                 value = pasted,
                 onValueChange = { pasted = it },
-                label = { Text("Or paste coordinates / Maps link") },
+                label = { Text(t.pasteHint) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 trailingIcon = {
-                    TextButton(onClick = { vm.setFromText(pasted); pasted = "" }, enabled = pasted.isNotBlank()) { Text("Set") }
+                    TextButton(onClick = { vm.setFromText(pasted); pasted = "" }, enabled = pasted.isNotBlank()) { Text(t.set) }
                 },
             )
 
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Zone radius", color = c.ink, modifier = Modifier.weight(1f))
+                    Text(t.zoneRadius, color = c.ink, modifier = Modifier.weight(1f))
                     Text("${radius.roundToInt()} m", style = NumberStyle, color = c.ink)
                 }
                 Slider(
@@ -400,26 +430,27 @@ private fun WorkplaceCard(state: SettingsUiState, vm: SettingsViewModel) {
                     enabled = wp != null,
                     onValueChangeFinished = { vm.setRadius(radius.roundToInt()) },
                 )
-                Text("150 m suits most buildings. Go bigger if exits are missed, smaller if the café next door counts as inside.", fontSize = 12.sp, color = c.muted)
+                Text(t.radiusNote, fontSize = 12.sp, color = c.muted)
             }
         }
     }
 }
 
 @Composable
-private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
+private fun ProfileCard(state: SettingsUiState, vm: SettingsViewModel, levelLine: String?) {
     val c = Hadir.colors
+    val t = Hadir.strings
     val s = state.settings
     val photo by vm.photo.collectAsStateWithLifecycle()
-    val weather by vm.weatherNow.collectAsStateWithLifecycle(initialValue = null)
     var name by remember(s.exportName) { mutableStateOf(s.exportName) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { vm.setPhoto(it) } }
 
     Card {
-        Column(Modifier.padding(vertical = 8.dp)) {
+        Column(Modifier.padding(vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(56.dp).clip(CircleShape).background(c.track),
+                    Modifier.size(56.dp).clip(CircleShape).background(c.track)
+                        .clickable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     contentAlignment = Alignment.Center,
                 ) {
                     val p = photo
@@ -435,19 +466,23 @@ private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Profile photo", color = c.ink, fontWeight = FontWeight.Medium)
-                    Text("Stays on this phone", fontSize = 12.sp, color = c.muted)
+                    Text(s.exportName.ifBlank { t.profilePhoto }, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    if (levelLine != null) {
+                        Text(levelLine, fontSize = 13.sp, color = c.gold, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Text(t.staysOnPhone, fontSize = 12.sp, color = c.muted)
+                    }
                     Row {
                         TextButton(
                             onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
-                        ) { Text(if (photo == null) "Choose" else "Change") }
+                        ) { Text(if (photo == null) t.choose else t.change, color = c.insideText) }
                         if (photo != null) {
                             Spacer(Modifier.width(16.dp))
                             TextButton(
                                 onClick = { vm.clearPhoto() },
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
-                            ) { Text("Remove", color = c.muted) }
+                            ) { Text(t.remove, color = c.muted) }
                         }
                     }
                 }
@@ -455,59 +490,85 @@ private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Your name (initials and reports)") },
+                label = { Text(t.yourName) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-                trailingIcon = { TextButton(onClick = { vm.setExportName(name) }, enabled = name != s.exportName) { Text("Save") } },
-            )
-            Text("Theme", color = c.ink, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
-            Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ThemeMode.entries.forEach { m ->
-                    FilterChip(
-                        selected = s.theme == m,
-                        onClick = { vm.setTheme(m) },
-                        label = { Text(when (m) { ThemeMode.SYSTEM -> "System"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" }) },
-                    )
-                }
-            }
-            Toggle("Live weather sky", s.weatherSky) { vm.setWeatherSky(it) }
-            Text(
-                when {
-                    !s.weatherSky -> "Plain background."
-                    s.workplace == null -> "Set your office below to get its weather."
-                    weather != null -> "Now at the office: ${weather?.weather?.name?.lowercase()}" +
-                        (weather?.temperatureC?.let { ", $it°" } ?: "") + ". From Open-Meteo, location rounded to ~1 km."
-                    else -> "Weather from Open-Meteo, location rounded to ~1 km."
-                },
-                fontSize = 12.sp, color = c.muted,
-                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+                trailingIcon = { TextButton(onClick = { vm.setExportName(name) }, enabled = name != s.exportName) { Text(t.save) } },
             )
         }
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
+    val c = Hadir.colors
+    val t = Hadir.strings
+    val s = state.settings
+    Card {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Text(t.language, color = c.ink, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    ma.qallidi.hadir.i18n.AppLanguage.SYSTEM to t.languagePhone,
+                    ma.qallidi.hadir.i18n.AppLanguage.EN to "English",
+                    ma.qallidi.hadir.i18n.AppLanguage.FR to "Français",
+                    ma.qallidi.hadir.i18n.AppLanguage.AR to "العربية",
+                ).forEach { (l, label) -> GoldChip(s.language == l, label) { vm.setLanguage(l) } }
+            }
+            Text(t.theme, color = c.ink, fontSize = 14.sp, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp))
+            Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeMode.entries.forEach { m ->
+                    GoldChip(s.theme == m, when (m) { ThemeMode.SYSTEM -> t.themeSystem; ThemeMode.LIGHT -> t.themeLight; ThemeMode.DARK -> t.themeDark }) {
+                        vm.setTheme(m)
+                    }
+                }
+            }
+            Toggle(t.showWeather, s.weatherSky) { vm.setWeatherSky(it) }
+            Text(t.weatherNote, fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun GoldChip(selected: Boolean, label: String, onClick: () -> Unit) {
+    val c = Hadir.colors
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            selectedContainerColor = c.gold, selectedLabelColor = c.onGold, labelColor = c.ink2,
+        ),
+    )
+}
+
 @Composable
 private fun ReaderCard(state: SettingsUiState, vm: SettingsViewModel) {
     val c = Hadir.colors
+    val t = Hadir.strings
     val s = state.settings
     val found by vm.discovered.collectAsStateWithLifecycle()
     var threshold by remember(s.readerThresholdDbm) { mutableFloatStateOf(s.readerThresholdDbm.toFloat()) }
     Card {
         Column(Modifier.padding(vertical = 6.dp)) {
-            Toggle("Detect badges at the reader", s.readerEnabled) { vm.setReaderEnabled(it) }
+            Toggle(t.detectAtReader, s.readerEnabled) { vm.setReaderEnabled(it) }
             if (!state.setup.nearbyDevices) {
-                Text("Allow \u201CNearby devices\u201D in Setup first.", fontSize = 12.sp, color = c.outsideText,
+                Text(t.allowNearbyFirst, fontSize = 12.sp, color = c.outsideText,
                     modifier = Modifier.padding(horizontal = 14.dp))
             }
             s.readers.forEach { r ->
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.CheckCircle, null, tint = c.inside, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.CheckCircle, null, tint = c.gold, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(r.name, color = c.ink, fontSize = 14.sp)
                         Text(r.address, color = c.muted, fontSize = 11.sp)
                     }
-                    TextButton(onClick = { vm.removeReader(r.address) }) { Text("Remove") }
+                    TextButton(onClick = { vm.removeReader(r.address) }) { Text(t.remove, color = c.insideText) }
                 }
             }
             val list = found
@@ -516,15 +577,15 @@ private fun ReaderCard(state: SettingsUiState, vm: SettingsViewModel) {
                     onClick = { vm.findReaders() },
                     shape = CircleShape,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth(),
-                ) { Text(if (s.readers.isEmpty()) "Find my reader" else "Add another reader", color = c.ink) }
+                ) { Text(if (s.readers.isEmpty()) t.findReader else t.addReader, color = c.ink) }
                 Text(
-                    "Stand right in front of the STid reader at the entrance, tap Find, then pick the device with the strongest signal.",
+                    t.findHint,
                     fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 14.dp),
                 )
             } else {
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Searching… strongest first", color = c.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { vm.stopFinding() }) { Text("Stop") }
+                    Text(t.searching, color = c.ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { vm.stopFinding() }) { Text(t.stop, color = c.insideText) }
                 }
                 list.take(12).forEach { d ->
                     val likely = d.name.contains("stid", ignoreCase = true) || d.name.contains("arc", ignoreCase = true)
@@ -534,18 +595,18 @@ private fun ReaderCard(state: SettingsUiState, vm: SettingsViewModel) {
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                d.name.ifBlank { "Unnamed device" } + if (likely) "  · likely STid" else "",
+                                d.name.ifBlank { t.unnamedDevice } + if (likely) "  · ${t.likelyStid}" else "",
                                 color = if (likely) c.insideText else c.ink, fontSize = 14.sp,
                             )
                             Text("${d.address} · ${d.rssi} dBm (best ${d.bestRssi})", color = c.muted, fontSize = 11.sp)
                         }
-                        TextButton(onClick = { vm.addReader(d) }) { Text("This one") }
+                        TextButton(onClick = { vm.addReader(d) }) { Text(t.thisOne, color = c.insideText) }
                     }
                 }
             }
             Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Counts as a badge from", color = c.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text(t.countsFrom, color = c.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
                     Text("${threshold.roundToInt()} dBm", style = NumberStyle, color = c.ink)
                 }
                 Slider(
@@ -556,7 +617,7 @@ private fun ReaderCard(state: SettingsUiState, vm: SettingsViewModel) {
                     onValueChangeFinished = { vm.setReaderThreshold(threshold.roundToInt()) },
                 )
                 Text(
-                    "Closer to −50: only right at the reader. Closer to −90: from further away. If badges are missed, move it left; if walking past counts, move it right.",
+                    t.thresholdNote,
                     fontSize = 12.sp, color = c.muted,
                 )
             }
@@ -567,40 +628,40 @@ private fun ReaderCard(state: SettingsUiState, vm: SettingsViewModel) {
 @Composable
 private fun PlacesCard(state: SettingsUiState, vm: SettingsViewModel) {
     val c = Hadir.colors
+    val t = Hadir.strings
     val places = state.settings.places
     val busy by vm.capturing.collectAsStateWithLifecycle()
     Card {
         Column(Modifier.padding(vertical = 6.dp)) {
             listOf(
-                Triple(SettingsRepository.Place.READER, "Badge reader", places.reader),
-                Triple(SettingsRepository.Place.DESK, "My desk", places.desk),
-                Triple(SettingsRepository.Place.DOOR, "Company door (after the reader)", places.door),
+                Triple(SettingsRepository.Place.READER, t.placeReader, places.reader),
+                Triple(SettingsRepository.Place.DESK, t.placeDesk, places.desk),
+                Triple(SettingsRepository.Place.DOOR, t.placeDoor, places.door),
             ).forEach { (place, label, point) ->
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         if (point != null) Icons.Filled.CheckCircle else Icons.Filled.LocationOn, null,
-                        tint = if (point != null) c.inside else c.muted, modifier = Modifier.size(20.dp),
+                        tint = if (point != null) c.gold else c.muted, modifier = Modifier.size(20.dp),
                     )
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(label, color = c.ink, fontSize = 14.sp)
                         Text(
                             when {
-                                busy == place -> "Measuring… stay still"
-                                point != null -> "Saved (±${point.accuracyM.toInt()} m)"
-                                else -> "Not set"
+                                busy == place -> t.measuring
+                                point != null -> t.savedAccuracy(point.accuracyM.toInt())
+                                else -> t.notSet
                             },
                             fontSize = 12.sp, color = c.muted,
                         )
                     }
-                    TextButton(onClick = { vm.capturePlace(place) }, enabled = busy == null) { Text("I'm here") }
+                    TextButton(onClick = { vm.capturePlace(place) }, enabled = busy == null) { Text(t.imHere, color = c.insideText) }
                 }
             }
             Text(
                 when {
-                    !places.canTellDirection -> "Stand at each spot and tap I'm here. Desk and door are needed to tell entry from exit."
-                    else -> "About 45 s after each badge Hadir checks your position: desk side = entry, door side = exit. " +
-                        "It fixes a wrong entry/exit and ignores walking past the reader. If GPS is unclear, the badge is kept as is."
+                    !places.canTellDirection -> t.placesNeed
+                    else -> t.placesReady
                 },
                 fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             )
@@ -611,6 +672,7 @@ private fun PlacesCard(state: SettingsUiState, vm: SettingsViewModel) {
 @Composable
 private fun BackupCard(vm: SettingsViewModel) {
     val c = Hadir.colors
+    val t = Hadir.strings
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri?.let { vm.exportSettings(it) }
     }
@@ -619,23 +681,17 @@ private fun BackupCard(vm: SettingsViewModel) {
     }
     Card {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                "Hadir keeps a copy of your settings in Downloads › Hadir › hadir-settings.json and updates it after every change. " +
-                    "After reinstalling, tap Restore and pick that file.",
-                fontSize = 12.sp, color = c.muted,
+            Text(t.backupText, fontSize = 12.sp, color = c.muted)
+            ma.qallidi.hadir.ui.components.HButton(
+                t.saveToFile, onClick = { exporter.launch("hadir-settings.json") }, kind = ma.qallidi.hadir.ui.components.ButtonKind.PRIMARY,
             )
-            OutlinedButton(
-                onClick = { exporter.launch("hadir-settings.json") },
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save settings to a file", color = c.ink) }
-            OutlinedButton(
+            ma.qallidi.hadir.ui.components.HButton(
+                t.restoreFromFile,
                 onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Restore settings from a file", color = c.ink) }
+                kind = ma.qallidi.hadir.ui.components.ButtonKind.OUTLINE,
+            )
             Text(
-                "Updates keep everything automatically. Google backup (if on in your phone settings) can also restore your history.",
+                t.updatesNote,
                 fontSize = 12.sp, color = c.muted,
             )
         }
@@ -645,19 +701,19 @@ private fun BackupCard(vm: SettingsViewModel) {
 @Composable
 private fun StidCard(state: SettingsUiState, vm: SettingsViewModel) {
     val c = Hadir.colors
+    val t = Hadir.strings
     val s = state.settings
     val hm = remember { DateTimeFormatter.ofPattern("dd/MM HH:mm:ss").withZone(ZoneId.of("Africa/Casablanca")) }
     val recent = state.stidRecent
 
     Card {
         Column(Modifier.padding(vertical = 6.dp)) {
-            Toggle("Detect STid badges", s.stidEnabled) { vm.setStid(enabled = it) }
+            Toggle(t.detectStid, s.stidEnabled) { vm.setStid(enabled = it) }
             Text(
                 when {
-                    !state.stidInstalled -> "STid Mobile ID not found on this phone."
-                    !state.setup.stidScreen && s.readers.isEmpty() ->
-                        "Turn on \u201CSee STid badges\u201D in Setup, or save your reader above."
-                    else -> "Badges come from your reader and STid\u2019s \u201CSuccessful identification\u201D screen."
+                    !state.stidInstalled -> t.stidNotFound
+                    !state.setup.stidScreen && s.readers.isEmpty() -> t.stidTurnOn
+                    else -> t.stidOk
                 },
                 fontSize = 12.sp,
                 color = if (state.stidInstalled && (state.setup.stidScreen || s.readers.isNotEmpty())) c.muted else c.outsideText,
@@ -665,12 +721,12 @@ private fun StidCard(state: SettingsUiState, vm: SettingsViewModel) {
             )
 
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Recent badge detections", fontWeight = FontWeight.SemiBold, color = c.ink, modifier = Modifier.weight(1f))
-                if (recent.isNotEmpty()) TextButton(onClick = { vm.clearStidLog() }) { Text("Clear") }
+                Text(t.recentTitle, fontWeight = FontWeight.SemiBold, color = c.ink, modifier = Modifier.weight(1f))
+                if (recent.isNotEmpty()) TextButton(onClick = { vm.clearStidLog() }) { Text(t.clear, color = c.insideText) }
             }
             if (recent.isEmpty()) {
                 Text(
-                    "None yet. Badge once, then come back here to see what Hadir detected.",
+                    t.recentNone,
                     fontSize = 12.sp,
                     color = c.muted,
                     modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
@@ -688,7 +744,7 @@ private fun StidCard(state: SettingsUiState, vm: SettingsViewModel) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(hm.format(e.notice.at), style = NumberStyle, fontSize = 12.sp, color = c.muted, modifier = Modifier.weight(1f))
                                 Text(
-                                    e.verdict.label(),
+                                    e.verdict.label(t),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (e.verdict.isBadge || e.verdict == StidVerdict.INFO) c.insideText else c.outsideText,
@@ -700,7 +756,7 @@ private fun StidCard(state: SettingsUiState, vm: SettingsViewModel) {
                     }
                 }
                 if (recent.size > 4) {
-                    Text("Scroll for ${recent.size - 4} more", fontSize = 11.sp, color = c.muted, modifier = Modifier.padding(start = 14.dp, bottom = 6.dp))
+                    Text(t.scrollMore(recent.size - 4), fontSize = 11.sp, color = c.muted, modifier = Modifier.padding(start = 14.dp, bottom = 6.dp))
                 }
             }
         }
@@ -709,29 +765,30 @@ private fun StidCard(state: SettingsUiState, vm: SettingsViewModel) {
 
 private const val ROW_HEIGHT = 70
 
-private fun StidVerdict.label() = when (this) {
-    StidVerdict.BADGE -> "Badge"
-    StidVerdict.FAILED -> "Failed badge"
-    StidVerdict.OTHER_APP -> "Other app"
-    StidVerdict.ONGOING_IGNORED -> "Ignored"
-    StidVerdict.DUPLICATE -> "Duplicate"
-    StidVerdict.NO_MATCH -> "No badge word"
-    StidVerdict.INFO -> "Position"
+private fun StidVerdict.label(t: ma.qallidi.hadir.i18n.Strings) = when (this) {
+    StidVerdict.BADGE -> t.verdictBadge
+    StidVerdict.FAILED -> t.verdictFailed
+    StidVerdict.OTHER_APP -> t.verdictOther
+    StidVerdict.ONGOING_IGNORED -> t.verdictIgnored
+    StidVerdict.DUPLICATE -> t.verdictDuplicate
+    StidVerdict.NO_MATCH -> t.verdictNoMatch
+    StidVerdict.INFO -> t.verdictPosition
 }
 
 
 @Composable
 private fun WifiCard(state: SettingsUiState, vm: SettingsViewModel) {
     val c = Hadir.colors
+    val t = Hadir.strings
     val s = state.settings
     Card {
         Column(Modifier.padding(vertical = 6.dp)) {
-            Toggle("Use office Wi-Fi", s.wifiEnabled) { vm.setWifiEnabled(it) }
+            Toggle(t.useWifi, s.wifiEnabled) { vm.setWifiEnabled(it) }
             s.officeSsids.sorted().forEach { ssid ->
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(ssid, color = c.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    if (ssid == state.currentSsid) Text("connected  ", fontSize = 12.sp, color = c.insideText)
-                    TextButton(onClick = { vm.removeWifi(ssid) }) { Text("Remove") }
+                    if (ssid == state.currentSsid) Text(t.connected + "  ", fontSize = 12.sp, color = c.insideText)
+                    TextButton(onClick = { vm.removeWifi(ssid) }) { Text(t.remove, color = c.insideText) }
                 }
             }
             val current = state.currentSsid
@@ -743,15 +800,15 @@ private fun WifiCard(state: SettingsUiState, vm: SettingsViewModel) {
             ) {
                 Text(
                     when {
-                        current == null -> "Connect to the office Wi-Fi to add it"
-                        current in s.officeSsids -> "\u201C$current\u201D is an office network"
-                        else -> "Add \u201C$current\u201D"
+                        current == null -> t.connectToAdd
+                        current in s.officeSsids -> t.isOffice(current)
+                        else -> t.addSsid(current)
                     },
                     color = c.ink,
                 )
             }
             Text(
-                "Leaving Wi-Fi is kept as evidence only: phones drop Wi-Fi inside buildings, so GPS and your badge decide exits.",
+                t.wifiNote,
                 fontSize = 12.sp,
                 color = c.muted,
                 modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
@@ -773,18 +830,18 @@ private fun Step(title: String, text: String, done: Boolean, enabled: Boolean = 
     val c = Hadir.colors
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(26.dp).clip(CircleShape).background(if (done) c.inside else c.track),
+            Modifier.size(26.dp).clip(CircleShape).background(if (done) c.gold else c.track),
             contentAlignment = Alignment.Center,
         ) {
-            if (done) Icon(Icons.Filled.CheckCircle, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
+            if (done) Icon(Icons.Filled.CheckCircle, null, tint = c.onGold, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title + if (optional) " (recommended)" else "", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(title + if (optional) " (${Hadir.strings.recommended})" else "", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text(text, color = c.muted, fontSize = 12.sp)
         }
         if (!done) {
-            OutlinedButton(onClick = onFix, enabled = enabled, shape = CircleShape) { Text("Allow", color = c.ink) }
+            OutlinedButton(onClick = onFix, enabled = enabled, shape = CircleShape) { Text(Hadir.strings.allow, color = c.ink) }
         }
     }
 }
@@ -804,7 +861,10 @@ private fun Stepper(label: String, value: String, onStep: (Int) -> Unit) {
 private fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Hadir.colors.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Switch(checked = on, onCheckedChange = onChange)
+        Switch(
+            checked = on, onCheckedChange = onChange,
+            colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = Hadir.colors.gold, checkedThumbColor = Hadir.colors.onGold),
+        )
     }
 }
 
@@ -813,9 +873,9 @@ private fun Card(content: @Composable () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(Hadir.colors.surface)
-            .border(1.dp, Hadir.colors.line, RoundedCornerShape(22.dp)),
+            .border(1.dp, Hadir.colors.line, RoundedCornerShape(20.dp)),
     ) { content() }
 }
 

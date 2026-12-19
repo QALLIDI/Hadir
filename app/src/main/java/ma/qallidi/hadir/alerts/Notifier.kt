@@ -13,6 +13,8 @@ import ma.qallidi.hadir.MainActivity
 import ma.qallidi.hadir.R
 import ma.qallidi.hadir.domain.engine.AlertType
 import ma.qallidi.hadir.signals.Permissions
+import ma.qallidi.hadir.i18n.Strings
+import ma.qallidi.hadir.i18n.StringsEn
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -28,35 +30,36 @@ class Notifier @Inject constructor(
     private val manager = NotificationManagerCompat.from(context)
     private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
 
-    fun createChannels() {
+    /** Channel names follow the app language; calling again renames them (Android keeps the user's choices). */
+    fun createChannels(t: Strings = StringsEn) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(
             listOf(
-                NotificationChannel(CH_TRACKING, "Tracking", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Shows the running inside/outside timer"
+                NotificationChannel(CH_TRACKING, t.chTracking, NotificationManager.IMPORTANCE_LOW).apply {
+                    description = t.chTrackingDesc
                     setShowBadge(false)
                 },
-                NotificationChannel(CH_MOVES, "Entries and exits", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "When you enter or leave the office"
+                NotificationChannel(CH_MOVES, t.chMoves, NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = t.chMovesDesc
                 },
-                NotificationChannel(CH_LUNCH, "Lunch", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Lunch ends soon and lunch limit passed"
+                NotificationChannel(CH_LUNCH, t.chLunch, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = t.chLunchDesc
                 },
-                NotificationChannel(CH_TARGET, "Daily target", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "When you've done your hours"
+                NotificationChannel(CH_TARGET, t.chTarget, NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = t.chTargetDesc
                 },
-                NotificationChannel(CH_MISSED, "Missed badge", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "A move was detected without an STid badge"
+                NotificationChannel(CH_MISSED, t.chMissed, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = t.chMissedDesc
                 },
             ),
         )
     }
 
-    fun tracking(inside: Boolean, since: Instant) {
-        val title = if (inside) "Inside since ${time(since)}" else "Outside since ${time(since)}"
+    fun tracking(inside: Boolean, since: Instant, t: Strings = StringsEn) {
+        val title = if (inside) t.insideSince(time(since)) else t.outsideSince(time(since))
         post(
             ID_TRACKING,
-            base(CH_TRACKING, title, if (inside) "At the office" else "Away from the office")
+            base(CH_TRACKING, title, if (inside) t.atOffice else t.awayFromOffice)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
@@ -70,28 +73,35 @@ class Notifier @Inject constructor(
 
     fun cancelTracking() = manager.cancel(ID_TRACKING)
 
-    fun move(entered: Boolean, at: Instant, badged: Boolean) {
-        val title = if (entered) "You entered the office · ${time(at)}" else "You left the office · ${time(at)}"
-        val text = if (badged) "Badge detected" else "Waiting for your badge…"
+    /** [xp] > 0 when this badge earned the on-time goal (v2 game). */
+    fun move(entered: Boolean, at: Instant, badged: Boolean, t: Strings = StringsEn, xp: Int = 0) {
+        val title = if (entered) t.youArrived(time(at)) else t.youLeft(time(at))
+        val text = when {
+            !badged -> t.detectedWaiting
+            xp > 0 -> t.onTimeXp(xp) + " · " + t.badgeRealTime
+            else -> t.badgeRealTime
+        }
         val b = base(CH_MOVES, title, text).setAutoCancel(true)
-        if (!badged) b.addAction(0, "I badged", confirmBadge())
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        if (!badged) b.addAction(0, t.iBadged, confirmBadge())
         post(ID_MOVE, b.build())
     }
 
-    fun alert(type: AlertType, text: String) {
+    fun alert(type: AlertType, text: String, t: Strings = StringsEn) {
         val title = when (type) {
-            AlertType.LUNCH_WARNING -> "Lunch ends soon"
-            AlertType.LUNCH_EXCEEDED -> "Lunch limit passed"
-            AlertType.TARGET_REACHED -> "Daily target reached"
-            AlertType.MISSED_BADGE -> "Did you badge?"
+            AlertType.LUNCH_WARNING -> t.lunchEndsSoon
+            AlertType.LUNCH_EXCEEDED -> t.lunchPassed
+            AlertType.TARGET_REACHED -> t.targetReached
+            AlertType.MISSED_BADGE -> t.didYouBadge
         }
         val b = base(type.channel(), title, text)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
         if (type == AlertType.MISSED_BADGE) {
-            b.addAction(0, "I badged", confirmBadge())
-            b.addAction(0, "Fix it", quickFix())
+            b.addAction(0, t.iBadged, confirmBadge())
+            b.addAction(0, t.fixIt, quickFix())
         }
         post(ID_ALERT_BASE + type.ordinal, b.build())
     }
@@ -107,7 +117,7 @@ class Notifier @Inject constructor(
     private fun base(channel: String, title: String, text: String) =
         NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_hadir)
-            .setColor(0xFF5B7CFA.toInt())
+            .setColor(0xFFF7B32B.toInt())
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(openApp())

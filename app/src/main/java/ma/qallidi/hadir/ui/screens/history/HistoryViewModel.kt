@@ -8,7 +8,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import ma.qallidi.hadir.data.prefs.SettingsRepository
+import ma.qallidi.hadir.data.repository.GameRepository
+import ma.qallidi.hadir.domain.game.GameState
 import kotlinx.coroutines.flow.stateIn
 import ma.qallidi.hadir.data.repository.HistoryRepository
 import ma.qallidi.hadir.domain.engine.DayPlanner
@@ -30,6 +33,8 @@ data class HistoryUiState(
     val today: LocalDate,
     val days: List<DayRecord>,
     val totals: PeriodTotals,
+    val game: GameState = GameState.EMPTY,
+    val gameOn: Boolean = true,
 )
 
 private data class Period(val mode: HistoryMode, val anchor: LocalDate) {
@@ -42,6 +47,8 @@ private data class Period(val mode: HistoryMode, val anchor: LocalDate) {
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     private val history: HistoryRepository,
+    game: GameRepository,
+    settings: SettingsRepository,
     clock: Clock,
     zone: ZoneId,
 ) : ViewModel() {
@@ -51,7 +58,9 @@ class HistoryViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<HistoryUiState> = period.flatMapLatest { p ->
-        history.observe(p.from, p.to).map { days -> HistoryUiState(p.mode, p.from, p.to, today, days, DayPlanner.totals(days)) }
+        combine(history.observe(p.from, p.to), game.state, settings.settings) { days, g, s ->
+            HistoryUiState(p.mode, p.from, p.to, today, days, DayPlanner.totals(days), g, s.gameEnabled)
+        }
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),

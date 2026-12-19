@@ -69,6 +69,7 @@ class PresenceRepository @Inject constructor(
                 val row = rows.first { it.id == change.before.id }
                 events.update(
                     row.copy(
+                        atUtc = change.after.at.toEpochMilli(),
                         badgeAtUtc = change.after.badgeAt?.toEpochMilli(),
                         sources = change.after.sources.joinToString(",") { it.name },
                         updatedAt = now,

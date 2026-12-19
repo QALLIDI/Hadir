@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import ma.qallidi.hadir.i18n.strings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,7 +43,7 @@ data class PendingImport(val fileName: String, val rows: List<List<String>>, val
             val header = rows.firstOrNull().orEmpty()
             return List(width) { i ->
                 val name = if (mapping.headerRows > 0) header.getOrNull(i)?.trim().orEmpty() else ""
-                name.ifEmpty { "Column ${i + 1}" }
+                name.ifEmpty { "#${i + 1}" }
             }
         }
     val preview get() = HrParser.parse(rows, mapping).take(3)
@@ -93,7 +94,7 @@ class CompareViewModel @Inject constructor(
                 SpreadsheetReader.fileName(context, uri) to SpreadsheetReader.read(context, uri)
             }
             if (rows.isEmpty()) {
-                message.value = "The file is empty."
+                message.value = t().msgEmptyFile
                 return@launch
             }
             val width = rows.take(10).maxOf { it.size }
@@ -104,7 +105,7 @@ class CompareViewModel @Inject constructor(
         } catch (e: SpreadsheetReader.UnsupportedFormat) {
             message.value = e.message
         } catch (e: Exception) {
-            message.value = "Couldn't read this file (${e.javaClass.simpleName})."
+            message.value = t().msgUnreadable(e.javaClass.simpleName)
         } finally {
             busy.value = false
         }
@@ -122,13 +123,13 @@ class CompareViewModel @Inject constructor(
         val p = pending.value ?: return@launch
         val records = HrParser.parse(p.rows, p.mapping)
         if (records.isEmpty()) {
-            message.value = "No dates found in the Date column. Check the mapping."
+            message.value = t().msgNoDatesFound
             return@launch
         }
         hr.replace(p.fileName, records)
         settings.setHrMapping(p.mapping)
         pending.value = null
-        message.value = "Imported ${records.size} days from ${p.fileName}."
+        message.value = t().msgImported(records.size, p.fileName)
     }
 
     fun clearReport() = viewModelScope.launch { hr.clear() }
@@ -146,15 +147,18 @@ class CompareViewModel @Inject constructor(
                     context,
                     ExportRequest(from, to, settings.current().exportName, days, presence.eventsBetween(from, to), HrMatcher.compare(report.records, days)),
                     zone,
+                    t(),
                 )
             }
-            ReportExporter.share(context, file, "application/pdf")
+            ReportExporter.share(context, file, "application/pdf", t().rptShare)
         } catch (e: Exception) {
-            message.value = "Couldn't create the PDF (${e.javaClass.simpleName})."
+            message.value = t().msgPdfFailed(e.javaClass.simpleName)
         } finally {
             busy.value = false
         }
     }
+
+    private suspend fun t() = settings.current().language.strings()
 
     fun clearMessage() {
         message.value = null

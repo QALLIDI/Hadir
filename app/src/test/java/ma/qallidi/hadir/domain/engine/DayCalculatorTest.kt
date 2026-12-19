@@ -43,6 +43,21 @@ class DayCalculatorTest {
         assertEquals(Duration.ofMinutes(52 + 60), s.outside)
     }
 
+    @Test fun `finish the day ends it before the target`() {
+        val early = listOf(ev(Direction.IN, "08:45"), ev(Direction.OUT, "12:36"), ev(Direction.IN, "13:28"), ev(Direction.OUT, "16:00"))
+        val rules = ma.qallidi.hadir.domain.model.WorkRules(dayEnded = true)
+        val s = DayCalculator.summarize(early, at("18:00"), zone, rules)
+        assertTrue(s.finished)
+        assertEquals(Duration.ofMinutes(52), s.outside) // the time after 16:00 is not "outside"
+        assertEquals(Duration.ofMinutes(480 - 231 - 152), s.remaining)
+    }
+
+    @Test fun `finish the day does nothing while still inside`() {
+        val inside = listOf(ev(Direction.IN, "08:45"))
+        val s = DayCalculator.summarize(inside, at("12:00"), zone, ma.qallidi.hadir.domain.model.WorkRules(dayEnded = true))
+        assertFalse(s.finished)
+    }
+
     @Test fun `coming back after finishing reopens the day`() {
         val back = typicalDay + ev(Direction.IN, "18:30")
         val s = DayCalculator.summarize(back, at("18:40"), zone)

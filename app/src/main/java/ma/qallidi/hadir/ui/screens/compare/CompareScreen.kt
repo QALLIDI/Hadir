@@ -42,13 +42,14 @@ import ma.qallidi.hadir.ui.components.HadirScreen
 import ma.qallidi.hadir.ui.components.SectionTitle
 import ma.qallidi.hadir.ui.components.StatRow
 import ma.qallidi.hadir.ui.theme.Hadir
+import ma.qallidi.hadir.ui.components.HButton
+import ma.qallidi.hadir.ui.components.ButtonKind
+import ma.qallidi.hadir.i18n.Formats
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-private val HM = DateTimeFormatter.ofPattern("HH:mm")
-private fun t(x: LocalTime?) = x?.format(HM) ?: "—"
+private fun t(x: LocalTime?) = x?.let { Formats.time(it) } ?: "—"
 
 @Composable
 fun CompareRoute(onBack: () -> Unit, vm: CompareViewModel = hiltViewModel()) {
@@ -68,12 +69,13 @@ fun CompareRoute(onBack: () -> Unit, vm: CompareViewModel = hiltViewModel()) {
 @Composable
 private fun CompareScreen(state: CompareUiState, vm: CompareViewModel, onBack: () -> Unit, onPick: () -> Unit) {
     val c = Hadir.colors
-    HadirScreen("Compare with HR", onBack = onBack) {
+    val s = Hadir.strings
+    HadirScreen(s.compareTitle, onBack = onBack) {
         state.message?.let { msg ->
             HadirCard {
                 Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(msg, color = c.ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = vm::clearMessage) { Text("OK") }
+                    TextButton(onClick = vm::clearMessage) { Text(s.ok, color = c.insideText) }
                 }
             }
         }
@@ -84,15 +86,11 @@ private fun CompareScreen(state: CompareUiState, vm: CompareViewModel, onBack: (
             state.report == null -> {
                 HadirCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Check HR's badge report against Hadir", fontWeight = FontWeight.SemiBold, color = c.ink)
-                        Text(
-                            "Import the report HR gives you (Excel or CSV). Hadir lines it up day by day and shows every " +
-                                "difference over 2 minutes, missing day or missing badge.",
-                            fontSize = 13.sp, color = c.muted,
-                        )
+                        Text(s.compareIntroTitle, fontWeight = FontWeight.SemiBold, color = c.ink)
+                        Text(s.compareIntro, fontSize = 13.sp, color = c.muted)
                     }
                 }
-                ImportButton(state.busy, "Import HR report", onPick)
+                ImportButton(state.busy, s.importHr, onPick)
             }
             else -> Results(state, vm, onPick)
         }
@@ -102,56 +100,44 @@ private fun CompareScreen(state: CompareUiState, vm: CompareViewModel, onBack: (
 
 @Composable
 private fun ImportButton(busy: Boolean, label: String, onPick: () -> Unit) {
-    val c = Hadir.colors
-    Button(
-        onClick = onPick,
-        enabled = !busy,
-        modifier = Modifier.fillMaxWidth().height(50.dp),
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(containerColor = c.button, contentColor = c.buttonInk),
-    ) { Text(if (busy) "Reading…" else label, fontWeight = FontWeight.SemiBold) }
+    HButton(if (busy) Hadir.strings.reading else label, onClick = onPick, enabled = !busy, kind = ButtonKind.GOLD)
 }
 
 @Composable
 private fun MappingStep(p: PendingImport, vm: CompareViewModel) {
     val c = Hadir.colors
+    val s = Hadir.strings
     val m = p.mapping
     val cols = p.columns
-    SectionTitle("Which column is which?", p.fileName)
+    SectionTitle(s.whichColumn, p.fileName)
     HadirCard {
         Column(Modifier.padding(vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("First row is a header", color = c.ink, modifier = Modifier.weight(1f))
+                Text(s.headerRow, color = c.ink, modifier = Modifier.weight(1f))
                 Switch(checked = m.headerRows > 0, onCheckedChange = { vm.updateMapping(m.copy(headerRows = if (it) 1 else 0)) })
             }
-            ColumnPicker("Date", cols, m.date, optional = false) { vm.updateMapping(m.copy(date = it)) }
-            ColumnPicker("Arrival (in)", cols, m.inTime, optional = false) { vm.updateMapping(m.copy(inTime = it)) }
-            ColumnPicker("Lunch out", cols, m.lunchOut) { vm.updateMapping(m.copy(lunchOut = it)) }
-            ColumnPicker("Lunch back", cols, m.lunchIn) { vm.updateMapping(m.copy(lunchIn = it)) }
-            ColumnPicker("Departure (out)", cols, m.outTime) { vm.updateMapping(m.copy(outTime = it)) }
+            ColumnPicker(s.colDate, cols, m.date, optional = false) { vm.updateMapping(m.copy(date = it)) }
+            ColumnPicker(s.colIn, cols, m.inTime, optional = false) { vm.updateMapping(m.copy(inTime = it)) }
+            ColumnPicker(s.colLunchOut, cols, m.lunchOut) { vm.updateMapping(m.copy(lunchOut = it)) }
+            ColumnPicker(s.colLunchIn, cols, m.lunchIn) { vm.updateMapping(m.copy(lunchIn = it)) }
+            ColumnPicker(s.colOut, cols, m.outTime) { vm.updateMapping(m.copy(outTime = it)) }
         }
     }
-    SectionTitle("Preview")
+    SectionTitle(s.preview)
     HadirCard {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val preview = p.preview
-            if (preview.isEmpty()) Text("No readable dates yet. Pick the Date column.", color = c.outsideText, fontSize = 13.sp)
+            if (preview.isEmpty()) Text(s.noDates, color = c.outsideText, fontSize = 13.sp)
             preview.forEach { r ->
                 Text(
-                    "${r.day.format(DAY)} · in ${t(r.inTime)} · lunch ${t(r.lunchOut)}–${t(r.lunchIn)} · out ${t(r.outTime)}",
+                    s.previewRow(Formats.dayShortMonth(Hadir.lang, r.day), t(r.inTime), t(r.lunchOut), t(r.lunchIn), t(r.outTime)),
                     fontSize = 13.sp, color = c.ink,
                 )
             }
         }
     }
-    Button(
-        onClick = { vm.confirmImport() },
-        enabled = p.preview.isNotEmpty(),
-        modifier = Modifier.fillMaxWidth().height(50.dp),
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(containerColor = c.button, contentColor = c.buttonInk),
-    ) { Text("Import", fontWeight = FontWeight.SemiBold) }
-    TextButton(onClick = vm::cancelImport) { Text("Cancel", color = c.muted) }
+    HButton(s.importLabel, onClick = { vm.confirmImport() }, enabled = p.preview.isNotEmpty(), kind = ButtonKind.GOLD)
+    TextButton(onClick = vm::cancelImport) { Text(s.cancel, color = c.muted) }
 }
 
 @Composable
@@ -160,7 +146,7 @@ private fun ColumnPicker(label: String, columns: List<String>, selected: Int, op
     Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
         Text(label, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (optional) FilterChip(selected = selected < 0, onClick = { onPick(-1) }, label = { Text("None") })
+            if (optional) FilterChip(selected = selected < 0, onClick = { onPick(-1) }, label = { Text(Hadir.strings.none) })
             columns.forEachIndexed { i, name ->
                 FilterChip(selected = selected == i, onClick = { onPick(i) }, label = { Text(name.take(18)) })
             }
@@ -171,17 +157,32 @@ private fun ColumnPicker(label: String, columns: List<String>, selected: Int, op
 @Composable
 private fun Results(state: CompareUiState, vm: CompareViewModel, onPick: () -> Unit) {
     val c = Hadir.colors
+    val s = Hadir.strings
     val r = requireNotNull(state.report)
     val comp = state.comparison
-    SectionTitle(r.fileName, "${r.records.size} days in the report")
+    SectionTitle(r.fileName, s.daysInReport(r.records.size))
+    val matched = comp.count { it.status == HrStatus.MATCH }
+    val pct = if (comp.isEmpty()) 0 else matched * 100 / comp.size
     HadirCard {
-        Column(Modifier.padding(vertical = 8.dp)) {
-            StatRow(
-                "Match" to "${comp.count { it.status == HrStatus.MATCH }}",
-                "Different" to "${comp.count { it.status == HrStatus.DIFF }}",
-                "Not in HR" to "${comp.count { it.status == HrStatus.MISSING_IN_HR }}",
-                "Not in Hadir" to "${comp.count { it.status == HrStatus.MISSING_IN_APP }}",
-            )
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                val gold = c.gold
+                val track = c.track
+                androidx.compose.foundation.Canvas(Modifier.size(72.dp)) {
+                    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 9.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawArc(track, 0f, 360f, false, style = stroke)
+                    drawArc(gold, -90f, 360f * pct / 100f, false, style = stroke)
+                }
+                Text("$pct%", style = ma.qallidi.hadir.ui.theme.NumberStyle, fontWeight = FontWeight.Bold, color = c.ink)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text("${s.match}: $matched · ${s.different}: ${comp.count { it.status == HrStatus.DIFF }}", color = c.ink, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "${s.notInHr}: ${comp.count { it.status == HrStatus.MISSING_IN_HR }} · ${s.notInHadir}: ${comp.count { it.status == HrStatus.MISSING_IN_APP }}",
+                    color = c.muted, fontSize = 12.sp,
+                )
+            }
         }
     }
     HadirCard {
@@ -189,42 +190,35 @@ private fun Results(state: CompareUiState, vm: CompareViewModel, onPick: () -> U
             comp.sortedWith(compareBy<DayComparison> { it.status == HrStatus.MATCH }.thenByDescending { it.day }).forEach { ComparisonRow(it) }
         }
     }
-    Button(
-        onClick = { vm.exportPdf() },
-        enabled = !state.busy && comp.isNotEmpty(),
-        modifier = Modifier.fillMaxWidth().height(50.dp),
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(containerColor = c.button, contentColor = c.buttonInk),
-    ) { Text(if (state.busy) "Preparing…" else "Share comparison (PDF)", fontWeight = FontWeight.SemiBold) }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick = onPick, modifier = Modifier.weight(1f), shape = CircleShape) { Text("Import another", color = c.ink) }
-        OutlinedButton(onClick = { vm.clearReport() }, modifier = Modifier.weight(1f), shape = CircleShape) { Text("Remove report", color = c.ink) }
-    }
+    HButton(if (state.busy) s.preparing else s.shareComparison, onClick = { vm.exportPdf() }, enabled = !state.busy && comp.isNotEmpty(), kind = ButtonKind.PRIMARY)
+    HButton(s.importAnother, onClick = onPick, kind = ButtonKind.OUTLINE)
+    HButton(s.removeReport, onClick = { vm.clearReport() }, kind = ButtonKind.OUTLINE)
 }
 
 @Composable
 private fun ComparisonRow(d: DayComparison) {
     val c = Hadir.colors
+    val s = Hadir.strings
     val color = when (d.status) {
-        HrStatus.MATCH -> c.inside
+        HrStatus.MATCH -> c.gold
         HrStatus.DIFF -> c.outside
-        HrStatus.MISSING_IN_HR, HrStatus.MISSING_IN_APP -> c.gold
+        HrStatus.MISSING_IN_HR, HrStatus.MISSING_IN_APP -> c.muted
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.Top) {
         Box(Modifier.padding(top = 5.dp).size(9.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row {
-                Text(d.day.format(DAY), color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(Formats.dayShortMonth(Hadir.lang, d.day), color = c.ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 Text(
-                    d.status.label() + if (d.status == HrStatus.DIFF && d.worstDiffMinutes > 0) " · ${d.worstDiffMinutes} min" else "",
+                    s.hrStatus(d.status) + if (d.status == HrStatus.DIFF && d.worstDiffMinutes > 0) " · ${s.minutes(d.worstDiffMinutes.toInt())}" else "",
                     fontSize = 12.sp, color = if (d.status == HrStatus.MATCH) c.insideText else c.outsideText,
                 )
             }
             d.checks.forEach { ch ->
                 val diff = ch.diffMinutes
                 Text(
-                    "${ch.label}: HR ${t(ch.hr)} · Hadir ${t(ch.app)}" + (diff?.takeIf { it != 0L }?.let { " (${if (it > 0) "+" else ""}$it)" } ?: ""),
+                    "${s.checkLabel(ch.label)}: ${s.hr} ${t(ch.hr)} · Hadir ${t(ch.app)}" + (diff?.takeIf { it != 0L }?.let { " (${if (it > 0) "+" else ""}$it)" } ?: ""),
                     fontSize = 12.sp, color = c.muted,
                 )
             }

@@ -21,7 +21,7 @@ import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.data.prefs.ThemeMode
 import ma.qallidi.hadir.data.profile.ProfilePhoto
 import ma.qallidi.hadir.data.weather.WeatherRepository
-import ma.qallidi.hadir.domain.model.Weather
+import ma.qallidi.hadir.i18n.resolve
 import ma.qallidi.hadir.ui.navigation.HadirNavHost
 import ma.qallidi.hadir.ui.theme.HadirTheme
 import javax.inject.Inject
@@ -41,7 +41,6 @@ class MainActivity : ComponentActivity() {
         quickFix.value = intent.wantsQuickFix()
         setContent {
             val s by settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
-            val now by weather.current.collectAsStateWithLifecycle(initialValue = null)
             val dark = when (s.theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -60,10 +59,8 @@ class MainActivity : ComponentActivity() {
                 }
                 onPauseOrDispose { }
             }
-            HadirTheme(dark = dark) {
+            HadirTheme(dark = dark, lang = s.language.resolve()) {
                 HadirNavHost(
-                    sky = if (s.weatherSky) now?.weather ?: Weather.SUNNY else null,
-                    dark = dark,
                     quickFix = quickFix.value,
                     onQuickFixHandled = { quickFix.value = false },
                 )

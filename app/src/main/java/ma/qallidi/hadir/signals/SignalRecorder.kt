@@ -22,6 +22,8 @@ class SignalRecorder @Inject constructor(
     suspend fun record(signal: Signal, payloadJson: String? = null): FusionChange {
         val s = settings.current()
         val change = repo.record(signal, s.rules(), payloadJson)
+        // Back in after "Finish the day": the day is open again.
+        if (change is FusionChange.Added && change.event.direction == Direction.IN) reopen(repo.dayOf(signal.at))
         alerts.refresh(change)
         // Badge at the reader: ~45 s later, where the phone went tells entry from exit (desk vs door).
         if (signal.kind == SignalKind.BADGE && s.places.canTellDirection &&
@@ -36,6 +38,17 @@ class SignalRecorder @Inject constructor(
 
     suspend fun addManual(direction: Direction, at: Instant, reason: String, note: String?) {
         repo.addManual(direction, at, reason, note)
+        if (direction == Direction.IN) reopen(repo.dayOf(at))
         alerts.refresh(null)
+    }
+
+    /** "Finish the day" before the target, or undo it. Stops the running timer right away. */
+    suspend fun setDayEnded(day: java.time.LocalDate, ended: Boolean) {
+        settings.setDayEnded(day, ended)
+        alerts.refresh(null)
+    }
+
+    private suspend fun reopen(day: java.time.LocalDate) {
+        if (day.toString() in settings.current().endedDays) settings.setDayEnded(day, false)
     }
 }

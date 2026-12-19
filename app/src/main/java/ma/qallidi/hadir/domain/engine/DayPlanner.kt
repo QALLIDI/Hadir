@@ -43,7 +43,11 @@ object DayPlanner {
 
     /** Today's rules: target from the plan, no lunch expected during Ramadan. */
     fun rulesFor(plan: DayPlan, base: WorkRules): WorkRules =
-        base.copy(dailyTarget = Duration.ofMinutes(plan.targetMinutes.toLong()), expectLunch = !plan.ramadan)
+        base.copy(
+            dailyTarget = Duration.ofMinutes(plan.targetMinutes.toLong()),
+            expectLunch = !plan.ramadan,
+            dayEnded = plan.date in base.endedDays,
+        )
 
     /**
      * Figures for one day. Today is measured up to [now]; a past day that ends inside is measured up to its
@@ -73,6 +77,11 @@ object DayPlanner {
             events = sorted.size,
             manualEvents = sorted.count { it.manual },
             missingExit = missingExit,
+            firstInBadged = sorted.firstOrNull { it.direction == Direction.IN }?.let { it.badgeAt != null && !it.manual } == true,
+            allBadged = sorted.isNotEmpty() && sorted.all { it.badgeAt != null && !it.manual },
+            finished = s.finished || (plan.date.isBefore(today) && sorted.isNotEmpty() && !endsInside),
+            endedEarly = rules.dayEnded && s.finished && !s.remaining.isZero,
+            lunchLimitMinutes = rules.lunchLimit.toMinutes().toInt(),
         )
     }
 

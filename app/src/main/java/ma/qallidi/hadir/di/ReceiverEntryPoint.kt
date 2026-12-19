@@ -37,6 +37,7 @@ interface ReceiverEntryPoint {
     fun presence(): PresenceRepository
     fun calendar(): CalendarRepository
     fun history(): HistoryRepository
+    fun game(): ma.qallidi.hadir.data.repository.GameRepository
     fun zone(): ZoneId
     fun clock(): Clock
 
