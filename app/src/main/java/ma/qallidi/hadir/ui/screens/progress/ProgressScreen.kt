@@ -129,7 +129,7 @@ private fun StreakTile(n: Int, label: String, color: Color, modifier: Modifier) 
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("$n", style = NumberStyle, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = color)
                 Spacer(Modifier.width(4.dp))
-                Text(t.daysUnit(n), fontSize = 11.sp, color = c.muted, modifier = Modifier.padding(bottom = 4.dp))
+                Text(t.daysUnit(n), fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(bottom = 4.dp))
             }
             Text(label, fontSize = 12.sp, color = c.ink2, maxLines = 2)
         }
@@ -154,7 +154,7 @@ private fun TrophyTile(tr: Trophy, modifier: Modifier) {
             Text(t.trophyName(tr.kind), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 2)
             Text(
                 if (tr.unlocked || tr.goal <= 1) t.trophyRule(tr.kind) else t.progressOf(tr.progress, tr.goal),
-                fontSize = 11.sp, color = c.muted, maxLines = 3,
+                fontSize = 12.sp, color = c.muted, maxLines = 3,
             )
         }
     }

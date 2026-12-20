@@ -6,6 +6,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.text.style.LineHeightStyle
 import ma.qallidi.hadir.R
 
 /** Headings (design: Urbanist). */
@@ -38,7 +40,6 @@ val Headline = Urbanist
  */
 val NumberStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
 
-private val base = Typography()
 
 /** v2 type scale: Urbanist titles + Inter body for English and French, Cairo for Arabic. Numbers keep [NumberStyle]. */
 fun hadirTypography(lang: ma.qallidi.hadir.i18n.Lang): Typography {
@@ -46,22 +47,32 @@ fun hadirTypography(lang: ma.qallidi.hadir.i18n.Lang): Typography {
     val body = if (lang.rtl) Cairo else Inter
     fun TextStyle.b() = copy(fontFamily = body)
     fun TextStyle.h() = copy(fontFamily = head, fontWeight = FontWeight.Bold)
+    // Latin: Inter for everything people read (cleaner than Urbanist at small sizes), Urbanist only for big titles.
+    // Arabic: Cairo needs more line height and no negative tracking.
+    // Line height and tracking are relative (em), so a Text that only sets fontSize keeps tight, even lines
+    // instead of inheriting the 24sp line height and 0.5sp tracking of Material's defaults.
+    val lh = if (lang.rtl) 1.5 else 1.25
+    fun st(f: FontFamily, w: FontWeight, size: Int, track: Double = 0.0) = TextStyle(
+        fontFamily = f, fontWeight = w, fontSize = size.sp, lineHeight = lh.em,
+        letterSpacing = if (lang.rtl) 0.em else (track / size).em,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+    )
     return Typography(
-        displayLarge = base.displayLarge.h(),
-        displayMedium = base.displayMedium.h(),
-        displaySmall = base.displaySmall.h(),
-        headlineLarge = TextStyle(fontFamily = head, fontWeight = FontWeight.Bold, fontSize = 30.sp, letterSpacing = (-0.3).sp),
-        headlineMedium = base.headlineMedium.h(),
-        headlineSmall = base.headlineSmall.h(),
-        titleLarge = base.titleLarge.h(),
-        titleMedium = TextStyle(fontFamily = body, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-        titleSmall = base.titleSmall.b(),
-        bodyLarge = base.bodyLarge.b(),
-        bodyMedium = TextStyle(fontFamily = body, fontSize = 14.sp),
-        bodySmall = TextStyle(fontFamily = body, fontSize = 12.sp),
-        labelLarge = TextStyle(fontFamily = body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
-        labelMedium = base.labelMedium.b(),
-        labelSmall = base.labelSmall.b(),
+        displayLarge = st(head, FontWeight.Bold, 44, -0.8),
+        displayMedium = st(head, FontWeight.Bold, 36, -0.6),
+        displaySmall = st(head, FontWeight.Bold, 30, -0.4),
+        headlineLarge = st(head, FontWeight.Bold, 28, -0.4),
+        headlineMedium = st(head, FontWeight.Bold, 24, -0.3),
+        headlineSmall = st(head, FontWeight.Bold, 21, -0.2),
+        titleLarge = st(head, FontWeight.Bold, 19, -0.1),
+        titleMedium = st(body, FontWeight.SemiBold, 16),
+        titleSmall = st(body, FontWeight.SemiBold, 14),
+        bodyLarge = st(body, FontWeight.Normal, 15),
+        bodyMedium = st(body, FontWeight.Normal, 14),
+        bodySmall = st(body, FontWeight.Normal, 13),
+        labelLarge = st(body, FontWeight.SemiBold, 14, 0.1),
+        labelMedium = st(body, FontWeight.Medium, 13, 0.1),
+        labelSmall = st(body, FontWeight.Medium, 12, 0.2),
     )
 }
 

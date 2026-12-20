@@ -152,7 +152,7 @@ private fun Summary(label: String, value: String, sub: String?, color: Color, mo
     Column(modifier.padding(end = 6.dp)) {
         FitText(label, fontSize = 12.sp, color = c.muted)
         FitText(value, fontSize = 19.sp, style = NumberStyle, fontWeight = FontWeight.Bold, color = color)
-        sub?.let { FitText(it, fontSize = 11.sp, color = c.muted) }
+        sub?.let { FitText(it, fontSize = 12.sp, color = c.muted) }
     }
 }
 
@@ -176,7 +176,7 @@ private fun DayRow(d: DayRecord, game: DayGame?, isToday: Boolean, gameOn: Boole
                 d.lunchMinutes?.let { t.lunchMin(it) },
                 d.manualEvents.takeIf { it > 0 }?.let { t.manualCount(it) },
             ).joinToString(" · ")
-            if (extra.isNotEmpty()) Text(extra, fontSize = 11.sp, color = c.muted)
+            if (extra.isNotEmpty()) Text(extra, fontSize = 12.sp, color = c.muted)
         }
         if (!d.tracked) {
             Text(t.notTracked, fontSize = 12.sp, color = c.muted)

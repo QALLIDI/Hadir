@@ -261,9 +261,23 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onOpen
         ProfileCard(state, vm, if (s.gameEnabled) t.levelXp(game.level.number, game.totalXp) else null)
 
         // 1. Setup checklist
-        Section(t.setup, if (st.ready && s.workplace != null) t.setupReady else t.setupTodo)
+        val setupDone = st.ready && s.workplace != null
+        var setupOpen by remember { mutableStateOf(false) }
+        Section(t.setup, if (setupDone) null else t.setupTodo)
         Card {
-            Column(Modifier.padding(vertical = 6.dp)) {
+            if (setupDone && !setupOpen) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { setupOpen = true }.padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(26.dp).clip(CircleShape).background(c.gold), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.CheckCircle, null, tint = c.onGold, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(t.setupReady, color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text(t.showSteps, color = c.insideText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            } else Column(Modifier.padding(vertical = 6.dp)) {
                 Step(
                     t.stepLocation, t.stepLocationText, st.fineLocation,
                 ) {
@@ -299,6 +313,11 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onOpen
                 }
                 Step(t.stepBattery, t.stepBatteryText, st.batteryUnrestricted, optional = true) {
                     context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
+                }
+                if (setupDone) {
+                    TextButton(onClick = { setupOpen = false }, modifier = Modifier.padding(horizontal = 4.dp)) {
+                        Text(t.hideSteps, color = c.insideText)
+                    }
                 }
             }
         }
@@ -426,8 +445,8 @@ private fun WorkplaceCard(state: SettingsUiState, vm: SettingsViewModel) {
                     value = radius,
                     onValueChange = { radius = (it / 25f).roundToInt() * 25f },
                     valueRange = 100f..300f,
-                    steps = 7,
                     enabled = wp != null,
+                    colors = goldSlider(),
                     onValueChangeFinished = { vm.setRadius(radius.roundToInt()) },
                 )
                 Text(t.radiusNote, fontSize = 12.sp, color = c.muted)
@@ -493,8 +512,14 @@ private fun ProfileCard(state: SettingsUiState, vm: SettingsViewModel, levelLine
                 label = { Text(t.yourName) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-                trailingIcon = { TextButton(onClick = { vm.setExportName(name) }, enabled = name != s.exportName) { Text(t.save) } },
             )
+            if (name != s.exportName) {
+                ma.qallidi.hadir.ui.components.HButton(
+                    t.save, { vm.setExportName(name) },
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                    kind = ma.qallidi.hadir.ui.components.ButtonKind.GOLD,
+                )
+            }
         }
     }
 }
@@ -520,7 +545,7 @@ private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
                 ).forEach { (l, label) -> GoldChip(s.language == l, label) { vm.setLanguage(l) } }
             }
             Text(t.theme, color = c.ink, fontSize = 14.sp, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp))
-            Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { m ->
                     GoldChip(s.theme == m, when (m) { ThemeMode.SYSTEM -> t.themeSystem; ThemeMode.LIGHT -> t.themeLight; ThemeMode.DARK -> t.themeDark }) {
                         vm.setTheme(m)
@@ -566,7 +591,7 @@ private fun ReaderCard(state: SettingsUiState, vm: SettingsViewModel) {
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(r.name, color = c.ink, fontSize = 14.sp)
-                        Text(r.address, color = c.muted, fontSize = 11.sp)
+                        Text(r.address, color = c.muted, fontSize = 12.sp)
                     }
                     TextButton(onClick = { vm.removeReader(r.address) }) { Text(t.remove, color = c.insideText) }
                 }
@@ -598,7 +623,7 @@ private fun ReaderCard(state: SettingsUiState, vm: SettingsViewModel) {
                                 d.name.ifBlank { t.unnamedDevice } + if (likely) "  · ${t.likelyStid}" else "",
                                 color = if (likely) c.insideText else c.ink, fontSize = 14.sp,
                             )
-                            Text("${d.address} · ${d.rssi} dBm (best ${d.bestRssi})", color = c.muted, fontSize = 11.sp)
+                            Text("${d.address} · ${d.rssi} dBm (best ${d.bestRssi})", color = c.muted, fontSize = 12.sp)
                         }
                         TextButton(onClick = { vm.addReader(d) }) { Text(t.thisOne, color = c.insideText) }
                     }
@@ -613,7 +638,7 @@ private fun ReaderCard(state: SettingsUiState, vm: SettingsViewModel) {
                     value = threshold,
                     onValueChange = { threshold = it },
                     valueRange = -90f..-50f,
-                    steps = 7,
+                    colors = goldSlider(),
                     onValueChangeFinished = { vm.setReaderThreshold(threshold.roundToInt()) },
                 )
                 Text(
@@ -756,7 +781,7 @@ private fun StidCard(state: SettingsUiState, vm: SettingsViewModel) {
                     }
                 }
                 if (recent.size > 4) {
-                    Text(t.scrollMore(recent.size - 4), fontSize = 11.sp, color = c.muted, modifier = Modifier.padding(start = 14.dp, bottom = 6.dp))
+                    Text(t.scrollMore(recent.size - 4), fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(start = 14.dp, bottom = 6.dp))
                 }
             }
         }
@@ -849,18 +874,37 @@ private fun Step(title: String, text: String, done: Boolean, enabled: Boolean = 
 @Composable
 private fun Stepper(label: String, value: String, onStep: (Int) -> Unit) {
     val c = Hadir.colors
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = c.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        TextButton(onClick = { onStep(-1) }) { Text("−", fontSize = 20.sp, color = c.ink) }
-        Text(value, style = NumberStyle, color = c.ink, modifier = Modifier.width(64.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        TextButton(onClick = { onStep(1) }) { Text("+", fontSize = 20.sp, color = c.ink) }
+    // Small round − / + buttons, so the label keeps most of the width (one line in FR on a 6.7" phone).
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = c.ink, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(end = 8.dp))
+        StepButton("−") { onStep(-1) }
+        Text(value, style = NumberStyle, color = c.ink, modifier = Modifier.width(60.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        StepButton("+") { onStep(1) }
     }
 }
 
 @Composable
+private fun StepButton(sign: String, onClick: () -> Unit) {
+    val c = Hadir.colors
+    Box(
+        Modifier.size(34.dp).clip(CircleShape).background(c.track).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(sign, fontSize = 18.sp, color = c.ink, fontWeight = FontWeight.SemiBold) }
+}
+
+@Composable
+private fun goldSlider() = androidx.compose.material3.SliderDefaults.colors(
+    thumbColor = Hadir.colors.gold,
+    activeTrackColor = Hadir.colors.gold,
+    inactiveTrackColor = Hadir.colors.track,
+    activeTickColor = androidx.compose.ui.graphics.Color.Transparent,
+    inactiveTickColor = androidx.compose.ui.graphics.Color.Transparent,
+)
+
+@Composable
 private fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Hadir.colors.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(label, color = Hadir.colors.ink, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(end = 12.dp))
         Switch(
             checked = on, onCheckedChange = onChange,
             colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = Hadir.colors.gold, checkedThumbColor = Hadir.colors.onGold),

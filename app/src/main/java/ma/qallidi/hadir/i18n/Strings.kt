@@ -213,6 +213,8 @@ interface Strings {
     val weatherNote: String
     val setup: String
     val setupReady: String
+    val showSteps: String
+    val hideSteps: String
     val setupTodo: String
     val stepLocation: String
     val stepLocationText: String

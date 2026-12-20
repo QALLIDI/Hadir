@@ -1,5 +1,8 @@
 package ma.qallidi.hadir.ui.theme
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -117,7 +120,23 @@ fun HadirTheme(dark: Boolean = isSystemInDarkTheme(), lang: Lang = Lang.EN, cont
         LocalHadirColors provides c,
         LocalStrings provides strings(lang),
         LocalLayoutDirection provides if (lang.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+        LocalDensity provides fittedDensity(),
     ) {
         MaterialTheme(colorScheme = scheme, typography = hadirTypography(lang), content = content)
     }
+}
+
+/**
+ * Text that fits the phone (reference: Honor X8a, 6.7", ~392 dp wide).
+ * - The system font size can make text smaller, never bigger than the design (big text broke tiles and chips).
+ * - On narrower screens (big "display size") text shrinks a little, down to 88 %.
+ */
+@Composable
+private fun fittedDensity(): Density {
+    val d = LocalDensity.current
+    val width = LocalConfiguration.current.screenWidthDp.coerceAtLeast(1)
+    val widthFactor = (width / 392f).coerceIn(0.88f, 1f)
+    // Text is drawn at the design size: a larger system font would wrap tiles, chips and the nav pill.
+    val scale = d.fontScale.coerceIn(0.85f, 1f) * widthFactor
+    return Density(d.density, scale)
 }

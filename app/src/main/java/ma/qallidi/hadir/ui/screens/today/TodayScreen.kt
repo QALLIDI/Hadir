@@ -406,10 +406,11 @@ private fun StreakCard(state: TodayUiState, today: LocalDate, onOpenProgress: ()
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (streak > 0) t.streakDays(streak) else t.streakNone, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.ink)
-                    if (streak > 0) Text(t.streakSub, fontSize = 12.sp, color = c.muted)
+                    Text(if (streak > 0) t.streakDays(streak) else t.streakNone, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.ink, maxLines = 1)
+                    if (streak > 0) Text(t.streakSub, fontSize = 12.sp, color = c.muted, maxLines = 1)
+                    Spacer(Modifier.height(6.dp))
+                    Pill(t.xpToday(g.today?.xp ?: 0), c.gold, c.goldTint)
                 }
-                Pill(t.xpToday(g.today?.xp ?: 0), c.gold, c.goldTint)
             }
             val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -525,7 +526,7 @@ private fun MoveRow(e: PresenceEvent, fmt: (Instant) -> String, last: Boolean) {
                 else -> t.eventDetected
             }
             Text(sub, fontSize = 13.sp, color = if (badged || e.manual) c.ink2 else c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(e.sources.joinToString(" + ") { it.label(t) }, fontSize = 11.sp, color = c.muted, maxLines = 1)
+            Text(e.sources.joinToString(" + ") { it.label(t) }, fontSize = 12.sp, color = c.muted, maxLines = 1)
         }
         Text(fmt(e.at), style = NumberStyle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
     }
