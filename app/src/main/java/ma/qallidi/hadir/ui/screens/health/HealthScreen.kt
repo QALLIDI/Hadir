@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -133,7 +133,7 @@ fun HealthScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            if (critical) Icons.Filled.Error else Icons.Filled.Warning,
+                            if (critical) Icons.Filled.Warning else Icons.Filled.Info,
                             null, tint = accent, modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(10.dp))
@@ -169,7 +169,7 @@ fun DetectionHealthBanner(onOpen: () -> Unit, vm: HealthViewModel = hiltViewMode
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.card).clickable { onOpen() }.padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (critical) Icons.Filled.Error else Icons.Filled.Warning, null, tint = accent, modifier = Modifier.size(20.dp))
+        Icon(if (critical) Icons.Filled.Warning else Icons.Filled.Info, null, tint = accent, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(t.healthBanner, color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)

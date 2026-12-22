@@ -239,7 +239,6 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onOpen
     val st = state.setup
     val s = state.settings
     val game by vm.game.collectAsStateWithLifecycle(initialValue = ma.qallidi.hadir.domain.game.GameState.EMPTY)
-    val appLock by vm.appLock.collectAsStateWithLifecycle(initialValue = false)
 
     // The result is re-read in onResume, so the callbacks only need to trigger a refresh.
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.onResume() }
@@ -530,6 +529,7 @@ private fun ProfileCard(state: SettingsUiState, vm: SettingsViewModel, levelLine
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
+    val appLock by vm.appLock.collectAsStateWithLifecycle(initialValue = false)
     val c = Hadir.colors
     val t = Hadir.strings
     val s = state.settings
