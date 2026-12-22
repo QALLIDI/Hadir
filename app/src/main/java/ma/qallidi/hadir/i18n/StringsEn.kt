@@ -518,4 +518,5 @@ object StringsEn : Strings {
     override val lockSubtitle = "Unlock to see your record"
     override val lockUnlock = "Unlock"
     override val appLockLabel = "Lock with biometrics"
+    override val lockNeedsScreenLock = "First set a PIN, pattern or fingerprint in your phone's settings."
 }

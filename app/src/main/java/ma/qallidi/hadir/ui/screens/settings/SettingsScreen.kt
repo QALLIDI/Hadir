@@ -69,6 +69,8 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.graphics.asImageBitmap
 import ma.qallidi.hadir.domain.engine.StidVerdict
+import ma.qallidi.hadir.ui.lock.AppLock
+import ma.qallidi.hadir.ui.lock.fragmentActivity
 import ma.qallidi.hadir.ui.theme.Hadir
 import ma.qallidi.hadir.ui.theme.NumberStyle
 import java.time.ZoneId
@@ -530,6 +532,8 @@ private fun ProfileCard(state: SettingsUiState, vm: SettingsViewModel, levelLine
 @Composable
 private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
     val appLock by vm.appLock.collectAsStateWithLifecycle(initialValue = false)
+    val context = LocalContext.current
+    var lockNote by remember { mutableStateOf<String?>(null) }
     val c = Hadir.colors
     val t = Hadir.strings
     val s = state.settings
@@ -556,7 +560,21 @@ private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
                 }
             }
             Toggle(t.showWeather, s.weatherSky) { vm.setWeatherSky(it) }
-            Toggle(t.appLockLabel, appLock) { vm.setAppLock(it) }
+            Toggle(t.appLockLabel, appLock) { on ->
+                val activity = context.fragmentActivity()
+                when {
+                    !on -> vm.setAppLock(false)
+                    activity == null || !AppLock.available(context) -> lockNote = t.lockNeedsScreenLock
+                    else -> {
+                        lockNote = null
+                        // Prove it works before turning it on.
+                        AppLock.ask(activity, t, t.appLockLabel) { vm.setAppLock(true) }
+                    }
+                }
+            }
+            (lockNote ?: AppLock.error)?.let {
+                Text(it, fontSize = 12.sp, color = c.outsideText, modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
+            }
             Text(t.weatherNote, fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
         }
     }

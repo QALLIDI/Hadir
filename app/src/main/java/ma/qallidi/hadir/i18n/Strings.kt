@@ -468,6 +468,7 @@ interface Strings {
     val lockSubtitle: String
     val lockUnlock: String
     val appLockLabel: String
+    val lockNeedsScreenLock: String
 
     // ---- Detection health (v2.6)
     val healthTitle: String

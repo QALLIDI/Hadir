@@ -526,4 +526,5 @@ object StringsFr : Strings {
     override val lockSubtitle = "Déverrouille pour voir ton relevé"
     override val lockUnlock = "Déverrouiller"
     override val appLockLabel = "Verrouiller avec la biométrie"
+    override val lockNeedsScreenLock = "Ajoute d'abord un code, un schéma ou une empreinte dans les réglages du téléphone."
 }

@@ -6,32 +6,21 @@ import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import ma.qallidi.hadir.data.prefs.AppSettings
 import ma.qallidi.hadir.data.prefs.SettingsRepository
@@ -40,8 +29,8 @@ import ma.qallidi.hadir.data.profile.ProfilePhoto
 import ma.qallidi.hadir.data.weather.WeatherRepository
 import ma.qallidi.hadir.i18n.resolve
 import ma.qallidi.hadir.i18n.strings
-import ma.qallidi.hadir.ui.components.ButtonKind
-import ma.qallidi.hadir.ui.components.HButton
+import ma.qallidi.hadir.ui.lock.AppLock
+import ma.qallidi.hadir.ui.lock.LockScreen
 import ma.qallidi.hadir.ui.navigation.HadirNavHost
 import ma.qallidi.hadir.ui.theme.Hadir
 import ma.qallidi.hadir.ui.theme.HadirTheme
@@ -57,18 +46,19 @@ class MainActivity : FragmentActivity() {
     /** Set by the quick-settings tile and the "Fix it" notification button. */
     private val quickFix = mutableStateOf(false)
 
-    /** App-lock state: unlocked for this foreground session; re-locks when the app is backgrounded. */
-    private val authed = mutableStateOf(false)
-    private var appLockOn = false
+    /** The prompt opens by itself once per lock; after a cancel the user taps "Unlock" (no prompt loop). */
+    private var autoAsked = false
+
+    /** The app was shown at least once, so its screens stay alive (hidden) behind the lock. */
+    private val opened = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppLock.prompting = false // a prompt from a previous activity can no longer answer
         quickFix.value = intent.wantsQuickFix()
-        lifecycleScope.launch { appLockOn = settings.appLock.first() }
         setContent {
             val s by settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
-            val appLock by settings.appLock.collectAsStateWithLifecycle(initialValue = false)
-            appLockOn = appLock
+            val appLock by settings.appLock.collectAsStateWithLifecycle(initialValue = null)
             val dark = when (s.theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -87,16 +77,33 @@ class MainActivity : FragmentActivity() {
                 }
                 onPauseOrDispose { }
             }
-            val locked = appLock && !authed.value
-            LaunchedEffect(locked) { if (locked) promptUnlock(s.language.resolve()) }
-            HadirTheme(dark = dark, lang = s.language.resolve()) {
-                if (locked) {
-                    LockGate { promptUnlock(s.language.resolve()) }
-                } else {
-                    HadirNavHost(
-                        quickFix = quickFix.value,
-                        onQuickFixHandled = { quickFix.value = false },
-                    )
+            // null = setting not read yet: show nothing rather than flashing the record.
+            val locked = appLock == true && !AppLock.unlocked
+            val lang = s.language.resolve()
+            LaunchedEffect(appLock, locked) { if (appLock != null && !locked) opened.value = true }
+            // Only ask while resumed: the system cancels a prompt opened by an app still coming to the front.
+            LifecycleResumeEffect(locked) {
+                if (locked && !autoAsked) {
+                    autoAsked = true
+                    unlock(lang)
+                }
+                onPauseOrDispose { }
+            }
+            HadirTheme(dark = dark, lang = lang) {
+                Box(Modifier.fillMaxSize().background(Hadir.colors.bg)) {
+                    // Kept alive under the lock, so a photo or file picked outside the app is not lost.
+                    if (appLock != null && (!locked || opened.value)) {
+                        Box(if (locked) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) {
+                            HadirNavHost(
+                                quickFix = quickFix.value,
+                                onQuickFixHandled = { quickFix.value = false },
+                            )
+                        }
+                    }
+                    if (locked) {
+                        BackHandler { moveTaskToBack(true) }
+                        LockScreen(AppLock.error) { unlock(lang) }
+                    }
                 }
             }
         }
@@ -104,8 +111,11 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // Re-lock when the app leaves the foreground, so a reopened app asks again.
-        if (appLockOn) authed.value = false
+        // Re-lock when the app leaves the foreground, but not on rotation or while the prompt itself covers us.
+        if (!isChangingConfigurations && !AppLock.prompting) {
+            AppLock.unlocked = false
+            autoAsked = false
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -113,32 +123,9 @@ class MainActivity : FragmentActivity() {
         if (intent.wantsQuickFix()) quickFix.value = true
     }
 
-    /** Shows the system biometric / device-credential prompt. If no lock is set up, don't trap the user. */
-    private fun promptUnlock(lang: ma.qallidi.hadir.i18n.Lang) {
-        val t = strings(lang)
-        val allowed = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        if (BiometricManager.from(this).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) {
-            authed.value = true
-            return
-        }
-        val prompt = BiometricPrompt(
-            this,
-            ContextCompat.getMainExecutor(this),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    authed.value = true
-                }
-            },
-        )
-        runCatching {
-            prompt.authenticate(
-                BiometricPrompt.PromptInfo.Builder()
-                    .setTitle(t.lockTitle)
-                    .setSubtitle(t.lockSubtitle)
-                    .setAllowedAuthenticators(allowed)
-                    .build(),
-            )
-        }
+    /** Opens the system prompt. If the phone no longer has a screen lock, don't trap the user outside. */
+    private fun unlock(lang: ma.qallidi.hadir.i18n.Lang) {
+        if (AppLock.available(this)) strings(lang).let { AppLock.ask(this, it, it.lockTitle) } else AppLock.unlocked = true
     }
 
     companion object {
@@ -150,21 +137,5 @@ class MainActivity : FragmentActivity() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
         private fun Intent?.wantsQuickFix() = this?.getBooleanExtra(EXTRA_QUICK_FIX, false) == true
-    }
-}
-
-@androidx.compose.runtime.Composable
-private fun LockGate(onUnlock: () -> Unit) {
-    val c = Hadir.colors
-    val t = Hadir.strings
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(Icons.Filled.Lock, contentDescription = null, tint = c.gold, modifier = Modifier.size(48.dp))
-        Text(t.lockTitle, color = c.ink, fontSize = 20.sp, modifier = Modifier.padding(top = 16.dp))
-        Text(t.lockSubtitle, color = c.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 24.dp))
-        HButton(t.lockUnlock, onUnlock, kind = ButtonKind.GOLD)
     }
 }

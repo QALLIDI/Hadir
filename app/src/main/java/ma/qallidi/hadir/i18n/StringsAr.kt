@@ -546,4 +546,5 @@ object StringsAr : Strings {
     override val lockSubtitle = "افتح لرؤية سجلّك"
     override val lockUnlock = "فتح"
     override val appLockLabel = "القفل بالبصمة"
+    override val lockNeedsScreenLock = "أضف أولاً رمزًا أو نمطًا أو بصمة في إعدادات الهاتف."
 }
