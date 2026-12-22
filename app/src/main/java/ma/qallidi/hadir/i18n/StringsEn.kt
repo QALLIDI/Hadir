@@ -96,6 +96,7 @@ object StringsEn : Strings {
     override val entered = "Entry"
     override val left = "Exit"
     override val eventBadge = "Badge · real time"
+    override val eventConfirmed = "Confirmed (manual)"
     override val eventDetected = "Detected · not a badge"
     override val eventManual = "Manual"
     override val srcGps = "GPS"
@@ -490,4 +491,31 @@ object StringsEn : Strings {
     override val rptCompareTitle = "Comparison with the HR report"
     override val rptCompareHeads = listOf("Day", "Status", "In (HR / Hadir)", "Lunch (HR / Hadir)", "Out (HR / Hadir)", "Max gap")
     override val rptShare = "Share"
+
+    override val healthTitle = "Detection health"
+    override val healthSubtitle = "Can Hadir actually run"
+    override val healthReady = "Detection is ready"
+    override val healthBanner = "Detection may be blocked"
+    override val hFix = "Fix"
+    override val hRecheck = "Check again"
+    override val hOpen = "Detection"
+    override fun hIssue(k: ma.qallidi.hadir.domain.health.DetectionHealth.Issue) = when (k) {
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BATTERY_RESTRICTED -> "Battery is restricting Hadir" to "The system can kill detection. Allow it to run in the background."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.STID_OFF -> "Badge reading is off" to "Turn on Hadir's accessibility service so STid badges are captured."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.NOTIFICATIONS_OFF -> "Notifications are blocked" to "Alerts can't show. Allow notifications."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BACKGROUND_LOCATION_OFF -> "Background location is off" to "The geofence can't fire when the app is closed. Allow “All the time”."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BLUETOOTH_OFF -> "Nearby devices is off" to "The reader can't be noticed. Allow nearby devices."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.EXACT_ALARMS_OFF -> "Exact alarms are off" to "Lunch and target alerts may run a few minutes late."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.NO_WORKPLACE -> "No workplace set" to "Set your office so detection has somewhere to watch."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.NO_READER -> "No reader saved" to "Save your office reader so badges are confirmed."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.STALE -> "Nothing detected recently" to "You're in work hours but nothing was detected. Open Hadir to check."
+    }
+
+    override fun rptIntegrity(ok: Boolean, count: Int) =
+        if (ok) "Integrity: verified · %d signals, chain intact".format(count) else "Integrity: CHAIN BROKEN — data edited outside the app"
+
+    override val lockTitle = "Hadir is locked"
+    override val lockSubtitle = "Unlock to see your record"
+    override val lockUnlock = "Unlock"
+    override val appLockLabel = "Lock with biometrics"
 }

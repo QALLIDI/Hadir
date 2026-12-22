@@ -63,7 +63,7 @@ class AlertPlannerTest {
     @Test fun `badge arriving late cancels the missed badge alert`() {
         val exit = ev(Direction.OUT, "12:36", badged = false)
         assertTrue(AlertPlanner.isDue(AlertType.MISSED_BADGE, listOf(ev(Direction.IN, "08:45"), exit), at("12:39"), zone))
-        val fixed = exit.copy(badgeAt = at("12:37"))
+        val fixed = exit.copy(sources = exit.sources + SignalSource.STID, badgeAt = at("12:37"))
         assertFalse(AlertPlanner.isDue(AlertType.MISSED_BADGE, listOf(ev(Direction.IN, "08:45"), fixed), at("12:39"), zone))
     }
 }

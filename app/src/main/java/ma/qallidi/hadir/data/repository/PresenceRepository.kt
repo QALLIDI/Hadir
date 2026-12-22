@@ -9,6 +9,7 @@ import ma.qallidi.hadir.data.db.PresenceEventRevisionEntity
 import ma.qallidi.hadir.data.db.RawSignalEntity
 import ma.qallidi.hadir.domain.engine.FusionChange
 import ma.qallidi.hadir.domain.engine.FusionEngine
+import ma.qallidi.hadir.domain.evidence.IntegrityChain
 import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.PresenceEvent
 import ma.qallidi.hadir.domain.model.Signal
@@ -50,6 +51,7 @@ class PresenceRepository @Inject constructor(
     /** Records a raw signal (always kept) and updates the day's presence events through the fusion engine. */
     suspend fun record(signal: Signal, rules: WorkRules = WorkRules(), payloadJson: String? = null): FusionChange = db.withTransaction {
         val now = clock.millis()
+        val prevHash = signals.lastHash() ?: IntegrityChain.GENESIS
         signals.insert(
             RawSignalEntity(
                 source = signal.source.name,
@@ -57,6 +59,8 @@ class PresenceRepository @Inject constructor(
                 atUtc = signal.at.toEpochMilli(),
                 payloadJson = payloadJson,
                 createdAt = now,
+                prevHash = prevHash,
+                hash = IntegrityChain.link(prevHash, signal.source.name, signal.kind.name, signal.at.toEpochMilli(), now),
             ),
         )
         val day = dayOf(signal.at).toString()
@@ -83,17 +87,29 @@ class PresenceRepository @Inject constructor(
     }
 
     /** Keeps a signal as evidence only, without changing presence (e.g. office Wi-Fi lost, which is too noisy to mean an exit). */
-    suspend fun recordEvidence(signal: Signal, payloadJson: String? = null) {
+    suspend fun recordEvidence(signal: Signal, payloadJson: String? = null) = db.withTransaction {
+        val now = clock.millis()
+        val prevHash = signals.lastHash() ?: IntegrityChain.GENESIS
         signals.insert(
             RawSignalEntity(
                 source = signal.source.name,
                 kind = signal.kind.name,
                 atUtc = signal.at.toEpochMilli(),
                 payloadJson = payloadJson,
-                createdAt = clock.millis(),
+                createdAt = now,
+                prevHash = prevHash,
+                hash = IntegrityChain.link(prevHash, signal.source.name, signal.kind.name, signal.at.toEpochMilli(), now),
             ),
         )
+        Unit
     }
+
+    /** Verifies the tamper-evident chain over all raw signals, for the export and the privacy screen. */
+    suspend fun verifyIntegrity(): IntegrityChain.Result = IntegrityChain.verify(
+        signals.allOrdered().map { IntegrityChain.Row(it.source, it.kind, it.atUtc, it.createdAt, it.prevHash, it.hash) },
+    )
+
+    suspend fun signalCount(): Int = signals.count()
 
     /**
      * Where the phone was ~45 s after a badge says whether it was an entry or an exit. Fixes the badge's
@@ -149,16 +165,18 @@ class PresenceRepository @Inject constructor(
     suspend fun confirmBadge(day: LocalDate): Boolean = db.withTransaction {
         val row = events.getDay(day.toString()).lastOrNull()?.takeIf { it.badgeAtUtc == null } ?: return@withTransaction false
         val now = clock.millis()
+        // "I badged" is my own word, not STid, so it does NOT become a real badge (badgeAt stays null).
+        // Adding MANUAL marks it acknowledged, which silences the missed-badge alert without faking a badge time.
         val sources = (row.sources.split(',').filter { it.isNotBlank() } + SignalSource.MANUAL.name).distinct().joinToString(",")
-        val updated = row.copy(badgeAtUtc = row.atUtc, sources = sources, updatedAt = now)
+        val updated = row.copy(sources = sources, updatedAt = now)
         events.update(updated)
         events.insertRevision(
             PresenceEventRevisionEntity(
                 eventId = row.id,
-                oldJson = "{\"badgeAtUtc\":null,\"sources\":\"${row.sources}\"}",
-                newJson = "{\"badgeAtUtc\":${row.atUtc},\"sources\":\"$sources\"}",
+                oldJson = "{\"sources\":\"${row.sources}\"}",
+                newJson = "{\"sources\":\"$sources\",\"acknowledged\":true}",
                 changedAt = now,
-                reason = "Badge confirmed by me from the notification",
+                reason = "Marked acknowledged by me (not a real badge)",
             ),
         )
         true

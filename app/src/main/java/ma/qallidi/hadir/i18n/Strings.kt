@@ -91,6 +91,7 @@ interface Strings {
     val left: String
     val eventBadge: String
     val eventDetected: String
+    val eventConfirmed: String
     val eventManual: String
     val srcGps: String
     val srcWifi: String
@@ -462,4 +463,19 @@ interface Strings {
     val rptCompareTitle: String
     val rptCompareHeads: List<String>
     val rptShare: String
+    fun rptIntegrity(ok: Boolean, count: Int): String
+    val lockTitle: String
+    val lockSubtitle: String
+    val lockUnlock: String
+    val appLockLabel: String
+
+    // ---- Detection health (v2.6)
+    val healthTitle: String
+    val healthSubtitle: String
+    val healthReady: String
+    val healthBanner: String
+    val hFix: String
+    val hRecheck: String
+    val hOpen: String
+    fun hIssue(k: ma.qallidi.hadir.domain.health.DetectionHealth.Issue): Pair<String, String>
 }

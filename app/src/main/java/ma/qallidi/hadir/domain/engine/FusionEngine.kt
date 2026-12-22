@@ -5,6 +5,8 @@ import ma.qallidi.hadir.domain.model.PresenceEvent
 import ma.qallidi.hadir.domain.model.Signal
 import ma.qallidi.hadir.domain.model.SignalKind
 import ma.qallidi.hadir.domain.model.WorkRules
+import ma.qallidi.hadir.domain.model.realBadge
+import ma.qallidi.hadir.domain.model.acknowledged
 import java.time.Duration
 import java.time.Instant
 
@@ -38,7 +40,7 @@ object FusionEngine {
         val withinMerge = last != null && !signal.at.isBefore(last.at) &&
             Duration.between(last.at, signal.at) <= rules.mergeWindow
 
-        val confirmsDetected = isBadge && last != null && last.badgeAt == null && !last.manual &&
+        val confirmsDetected = isBadge && last != null && !last.realBadge && !last.manual &&
             !signal.at.isBefore(last.at) && Duration.between(last.at, signal.at) <= rules.badgeConfirmWindow
         if (confirmsDetected) {
             val detected = last!!
@@ -53,7 +55,7 @@ object FusionEngine {
         }
 
         if (withinMerge && last!!.direction == direction) {
-            val firstBadge = isBadge && last.badgeAt == null
+            val firstBadge = isBadge && !last.realBadge
             val after = last.copy(
                 at = if (firstBadge) signal.at else last.at,
                 sources = last.sources + signal.source,
@@ -63,10 +65,20 @@ object FusionEngine {
         }
 
         if (direction == Direction.IN && last != null && last.direction == Direction.OUT &&
-            last.badgeAt == null && !last.manual &&
+            !last.acknowledged &&
             Duration.between(last.at, signal.at) < rules.flapThreshold
         ) {
             return FusionChange.FlapCancelled(last)
+        }
+
+        // The complementary case: after a CONFIRMED exit (a badge, or one I added by hand), a GPS/Wi-Fi
+        // re-entry this soon is boundary drift from lingering near the reader — e.g. waiting for a friend
+        // just outside. The exit was real, so keep it and ignore the blip instead of reopening the day.
+        if (direction == Direction.IN && !isBadge && last != null && last.direction == Direction.OUT &&
+            last.acknowledged && !signal.at.isBefore(last.at) &&
+            Duration.between(last.at, signal.at) < rules.lingerWindow
+        ) {
+            return FusionChange.Ignored("lingering near the reader after a confirmed exit")
         }
 
         if (last == null && direction == Direction.OUT) return FusionChange.Ignored("exit before any entry today")
@@ -84,5 +96,5 @@ object FusionEngine {
 
     /** The missed-badge alert is due for [event] at [now] (DAT §4.1 step 4). */
     fun missedBadgeDue(event: PresenceEvent, now: Instant, rules: WorkRules = WorkRules()): Boolean =
-        event.badgeAt == null && !event.manual && !now.isBefore(event.at.plus(rules.missedBadgeDelay))
+        !event.acknowledged && !now.isBefore(event.at.plus(rules.missedBadgeDelay))
 }

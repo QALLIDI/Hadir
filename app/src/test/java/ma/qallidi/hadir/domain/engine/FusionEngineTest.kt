@@ -89,6 +89,30 @@ class FusionEngineTest {
         assertEquals(listOf(Direction.IN, Direction.OUT, Direction.IN), e.map { it.direction })
     }
 
+    @Test fun `gps re-entry while lingering just outside after a badge exit is ignored`() {
+        // Your screenshot: badge out at 16:18, then wait for a friend near the door. GPS bounces "in".
+        val events = replay(badge("07:46"), badge("08:45"), badge("08:48"), badge("16:18"), gpsIn("16:19"))
+        // The real badge exit stays; the drift entry is not added, so the day isn't reopened.
+        assertEquals(Direction.OUT, events.last().direction)
+        assertEquals(at("16:18"), events.last().at)
+        assertFalse(FusionEngine.isInside(events))
+    }
+
+    @Test fun `several gps blips while lingering do not create phantom moves`() {
+        val events = replay(badge("09:00"), badge("17:00"), gpsIn("17:01"), gpsOut("17:03"), gpsIn("17:06"))
+        // Still a single clean exit at 17:00.
+        assertEquals(1, events.count { it.direction == Direction.OUT })
+        assertEquals(at("17:00"), events.last { it.direction == Direction.OUT }.at)
+        assertFalse(FusionEngine.isInside(events))
+    }
+
+    @Test fun `a genuine badge return after an exit still reopens the day`() {
+        // A real return is a badge, not a GPS blip — it must still count.
+        val events = replay(badge("09:00"), badge("12:00"), badge("12:40"))
+        assertTrue(FusionEngine.isInside(events))
+        assertEquals(Direction.IN, events.last().direction)
+    }
+
     @Test fun `exit before any entry is ignored`() {
         assertTrue(replay(gpsOut("08:00")).isEmpty())
     }
@@ -97,6 +121,7 @@ class FusionEngineTest {
         val exit = replay(gpsIn("08:45"), badge("08:46"), gpsOut("12:36")).last()
         assertFalse(FusionEngine.missedBadgeDue(exit, at("12:37")))
         assertTrue(FusionEngine.missedBadgeDue(exit, at("12:38")))
-        assertFalse(FusionEngine.missedBadgeDue(exit.copy(badgeAt = at("12:36")), at("13:00")))
+        // A real badge means STid saw it (source STID), not merely a badgeAt value.
+        assertFalse(FusionEngine.missedBadgeDue(exit.copy(sources = exit.sources + SignalSource.STID, badgeAt = at("12:36")), at("13:00")))
     }
 }

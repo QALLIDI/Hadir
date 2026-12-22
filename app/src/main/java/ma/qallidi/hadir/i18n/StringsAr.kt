@@ -118,6 +118,7 @@ object StringsAr : Strings {
     override val entered = "دخول"
     override val left = "خروج"
     override val eventBadge = "بطاقة · الوقت الحقيقي"
+    override val eventConfirmed = "مؤكَّد (يدوي)"
     override val eventDetected = "مرصود · ليس بطاقة"
     override val eventManual = "يدوي"
     override val srcGps = "GPS"
@@ -518,4 +519,31 @@ object StringsAr : Strings {
     override val rptCompareTitle = "المقارنة مع تقرير الموارد البشرية"
     override val rptCompareHeads = listOf("اليوم", "الحالة", "دخول (م.ب / Hadir)", "غداء (م.ب / Hadir)", "خروج (م.ب / Hadir)", "أقصى فرق")
     override val rptShare = "مشاركة"
+
+    override val healthTitle = "صحّة الرصد"
+    override val healthSubtitle = "هل يستطيع حضور العمل فعلًا"
+    override val healthReady = "الرصد جاهز"
+    override val healthBanner = "قد يكون الرصد محظورًا"
+    override val hFix = "إصلاح"
+    override val hRecheck = "إعادة الفحص"
+    override val hOpen = "الرصد"
+    override fun hIssue(k: ma.qallidi.hadir.domain.health.DetectionHealth.Issue) = when (k) {
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BATTERY_RESTRICTED -> "البطارية تقيّد حضور" to "قد يوقف النظام الرصد. اسمح بالعمل في الخلفية."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.STID_OFF -> "قراءة البطاقة متوقفة" to "فعّل خدمة الوصول في حضور لالتقاط بطاقات STid."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.NOTIFICATIONS_OFF -> "التنبيهات محظورة" to "لا يمكن عرض التنبيهات. اسمح بها."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BACKGROUND_LOCATION_OFF -> "موقع الخلفية متوقف" to "لا يعمل السياج والتطبيق مغلق. اختر « السماح دائمًا »."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BLUETOOTH_OFF -> "الأجهزة القريبة متوقفة" to "لا يمكن رؤية القارئ. اسمح بالأجهزة القريبة."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.EXACT_ALARMS_OFF -> "المنبّهات الدقيقة متوقفة" to "قد تتأخر تنبيهات الغداء والهدف دقائق."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.NO_WORKPLACE -> "لا مكان عمل" to "حدّد مكتبك ليكون للرصد مكان يراقبه."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.NO_READER -> "لا قارئ محفوظ" to "احفظ قارئ المكتب لتأكيد البطاقات."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.STALE -> "لا رصد مؤخرًا" to "أنت في ساعات العمل ولم يُرصد شيء. افتح حضور."
+    }
+
+    override fun rptIntegrity(ok: Boolean, count: Int) =
+        if (ok) "السلامة: مؤكَّدة · %d إشارة، السلسلة سليمة".format(count) else "السلامة: السلسلة مكسورة — عُدّلت خارج التطبيق"
+
+    override val lockTitle = "حضور مقفل"
+    override val lockSubtitle = "افتح لرؤية سجلّك"
+    override val lockUnlock = "فتح"
+    override val appLockLabel = "القفل بالبصمة"
 }

@@ -1,5 +1,6 @@
 package ma.qallidi.hadir.domain.engine
 
+import ma.qallidi.hadir.domain.model.realBadge
 import ma.qallidi.hadir.domain.model.DayPlan
 import ma.qallidi.hadir.domain.model.DayRecord
 import ma.qallidi.hadir.domain.model.DayType
@@ -77,8 +78,8 @@ object DayPlanner {
             events = sorted.size,
             manualEvents = sorted.count { it.manual },
             missingExit = missingExit,
-            firstInBadged = sorted.firstOrNull { it.direction == Direction.IN }?.let { it.badgeAt != null && !it.manual } == true,
-            allBadged = sorted.isNotEmpty() && sorted.all { it.badgeAt != null && !it.manual },
+            firstInBadged = sorted.firstOrNull { it.direction == Direction.IN }?.realBadge == true,
+            allBadged = sorted.isNotEmpty() && sorted.all { it.realBadge },
             finished = s.finished || (plan.date.isBefore(today) && sorted.isNotEmpty() && !endsInside),
             endedEarly = rules.dayEnded && s.finished && !s.remaining.isZero,
             lunchLimitMinutes = rules.lunchLimit.toMinutes().toInt(),

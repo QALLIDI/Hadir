@@ -21,9 +21,16 @@ class SignalRecorder @Inject constructor(
 ) {
     suspend fun record(signal: Signal, payloadJson: String? = null): FusionChange {
         val s = settings.current()
+        settings.setLastSignal(signal.at.toEpochMilli())
         val change = repo.record(signal, s.rules(), payloadJson)
-        // Back in after "Finish the day": the day is open again.
-        if (change is FusionChange.Added && change.event.direction == Direction.IN) reopen(repo.dayOf(signal.at))
+        // Back in after "Finish the day" reopens the day — but only on a real return (a badge, or a
+        // manual entry), never on a GPS/Wi-Fi blip, so lingering near the office can't resurrect a finished day.
+        val realReturn = when (change) {
+            is FusionChange.Added -> change.event.direction == Direction.IN && (change.event.badgeAt != null || change.event.manual)
+            is FusionChange.Merged -> change.after.direction == Direction.IN && change.before.badgeAt == null && change.after.badgeAt != null
+            else -> false
+        }
+        if (realReturn) reopen(repo.dayOf(signal.at))
         alerts.refresh(change)
         // Badge at the reader: ~45 s later, where the phone went tells entry from exit (desk vs door).
         if (signal.kind == SignalKind.BADGE && s.places.canTellDirection &&
@@ -34,7 +41,10 @@ class SignalRecorder @Inject constructor(
         return change
     }
 
-    suspend fun evidence(signal: Signal, payloadJson: String? = null) = repo.recordEvidence(signal, payloadJson)
+    suspend fun evidence(signal: Signal, payloadJson: String? = null) {
+        settings.setLastSignal(signal.at.toEpochMilli())
+        repo.recordEvidence(signal, payloadJson)
+    }
 
     suspend fun addManual(direction: Direction, at: Instant, reason: String, note: String?) {
         repo.addManual(direction, at, reason, note)

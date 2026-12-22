@@ -69,3 +69,14 @@ The APK for the phone comes from GitHub Actions: Actions tab → latest run → 
 - Lunch limit: **30 min**, usually 12:00–12:30 (confirmed).
 - HR report sample: **TODO** (PDF import).
 - Arabic strings: **native review before release.**
+
+## Integrity & reliability (v2.6)
+- Raw signals are hash-chained: every insert stores `prevHash` + SHA-256 `hash` (`IntegrityChain`). Never backfill or edit old rows; a broken chain is the point — the export states "integrity verified / broken". DB is v3; keep `MIGRATION_2_3`.
+- `last_signal_at` lives in DataStore but is deliberately NOT part of `AppSettings`, so stamping it on every signal never churns the settings flow or the auto-backup.
+- Detection Health logic is pure (`DetectionHealth`); the Android side only gathers flags (`Permissions`, battery, last signal). Add new checks to the pure analyzer with a test.
+- App lock uses `BiometricPrompt`, so `MainActivity` is a `FragmentActivity`. If no device lock is set up, never trap the user (unlock automatically).
+
+## Real badge = STid only (v2.6.5)
+- A move is a REAL badge only when STid saw it: `SignalSource.STID in sources` (`PresenceEvent.realBadge`). GPS, Wi-Fi and a manual "I badged" never make a real badge. The "Badge · heure réelle" label, the all-badged / on-time goals and `firstInBadged` all use `realBadge`.
+- `badgeAt` is set only by STid (the reader over BLE, or its success screen). `confirmBadge` ("I badged" on the alert) must NOT set `badgeAt`; it only adds MANUAL, which marks the event `acknowledged` (silences the missed-badge alert) without faking a badge.
+- `acknowledged` = realBadge OR manual OR MANUAL in sources. Use it (not `badgeAt`) for: suppressing the missed-badge alert, the flap/lingering rules. After a confirmed/acknowledged exit, a GPS/Wi-Fi re-entry within `lingerWindow` (10 min) is drift and is ignored.

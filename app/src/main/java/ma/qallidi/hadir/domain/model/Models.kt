@@ -38,6 +38,8 @@ data class WorkRules(
     val lunchWindowEnd: LocalTime = LocalTime.of(15, 0),
     val minLunch: Duration = Duration.ofMinutes(15),
     val flapThreshold: Duration = Duration.ofMinutes(3),
+    /** After a confirmed (badge/manual) exit, a detected-only re-entry this soon is lingering near the reader, not a real return. */
+    val lingerWindow: Duration = Duration.ofMinutes(10),
     val mergeWindow: Duration = Duration.ofMinutes(5),
     /** A badge this soon after an entry or exit that was only detected (GPS, Wi-Fi) is that same move. */
     val badgeConfirmWindow: Duration = Duration.ofMinutes(20),
@@ -49,6 +51,12 @@ data class WorkRules(
     /** This day was ended early: once outside, the day is finished whatever the hours. */
     val dayEnded: Boolean = false,
 )
+
+/** A real badge: STid itself saw it (the reader over BLE, or its success screen). GPS, Wi-Fi and a manual "I badged" never count. */
+val PresenceEvent.realBadge: Boolean get() = SignalSource.STID in sources
+
+/** Backed by a real badge, or acknowledged by me (a hand-added event, or "I badged" on the alert): don't nag, don't treat as drift. */
+val PresenceEvent.acknowledged: Boolean get() = realBadge || manual || SignalSource.MANUAL in sources
 
 data class Interval(val start: Instant, val end: Instant, val open: Boolean) {
     val duration: Duration get() = Duration.between(start, end)

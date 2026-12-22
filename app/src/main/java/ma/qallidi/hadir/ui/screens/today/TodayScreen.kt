@@ -85,6 +85,8 @@ import ma.qallidi.hadir.domain.game.GoalState
 import ma.qallidi.hadir.domain.model.DayType
 import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.PresenceEvent
+import ma.qallidi.hadir.domain.model.realBadge
+import ma.qallidi.hadir.domain.model.acknowledged
 import ma.qallidi.hadir.domain.model.SignalKind
 import ma.qallidi.hadir.domain.model.SignalSource
 import ma.qallidi.hadir.i18n.Formats
@@ -110,6 +112,7 @@ import java.time.temporal.TemporalAdjusters
 fun TodayRoute(
     onOpenSettings: () -> Unit,
     onOpenProgress: () -> Unit = onOpenSettings,
+    onOpenHealth: () -> Unit = onOpenSettings,
     quickFix: Boolean = false,
     onQuickFixHandled: () -> Unit = {},
     vm: TodayViewModel = hiltViewModel(),
@@ -126,6 +129,7 @@ fun TodayRoute(
         setupNeeded = !permissionsReady || !state.hasWorkplace,
         onOpenSettings = onOpenSettings,
         onOpenProgress = onOpenProgress,
+        onOpenHealth = onOpenHealth,
         onEvent = vm::onEvent,
         quickFix = quickFix,
         onQuickFixHandled = onQuickFixHandled,
@@ -139,6 +143,7 @@ fun TodayScreen(
     setupNeeded: Boolean,
     onOpenSettings: () -> Unit,
     onOpenProgress: () -> Unit,
+    onOpenHealth: () -> Unit = onOpenSettings,
     onEvent: (TodayEvent) -> Unit,
     quickFix: Boolean = false,
     onQuickFixHandled: () -> Unit = {},
@@ -180,6 +185,7 @@ fun TodayScreen(
         dayLabel(state, t)?.let { Text(it, color = c.insideText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
 
         if (setupNeeded) SetupBanner(onOpenSettings)
+        ma.qallidi.hadir.ui.screens.health.DetectionHealthBanner(onOpenHealth)
 
         Hero(state, fmt, onResume = { onEvent(TodayEvent.SetDayEnded(false)) })
 
@@ -331,7 +337,7 @@ private fun Hero(state: TodayUiState, fmt: (Instant) -> String, onResume: () -> 
                             bg = if (inside) c.goldTint else c.coralTint,
                             dot = true,
                         )
-                        val badged = last.badgeAt != null
+                        val badged = last.realBadge
                         val line = when {
                             inside && badged -> t.sinceBadge(fmt(since))
                             inside -> t.sinceDetected(fmt(since))
@@ -463,7 +469,7 @@ private fun GoalsCard(day: DayGame, state: TodayUiState) {
                     GoalState.MET -> t.goalMet(ma.qallidi.hadir.domain.game.GameEngine.XP_PER_GOAL)
                     GoalState.PENDING -> when (kind) {
                         GoalKind.LUNCH -> state.summary.lunch?.let { t.lunchMin(it.duration.toMinutes().toInt()) } ?: t.goalPending
-                        GoalKind.EVERY_BADGE -> t.badgesSoFar(state.events.count { it.badgeAt != null && !it.manual }, state.events.size)
+                        GoalKind.EVERY_BADGE -> t.badgesSoFar(state.events.count { it.realBadge }, state.events.size)
                         else -> t.goalPending
                     }
                     GoalState.MISSED -> t.goalMissed
@@ -498,7 +504,8 @@ private fun GoalsCard(day: DayGame, state: TodayUiState) {
 private fun MoveRow(e: PresenceEvent, fmt: (Instant) -> String, last: Boolean) {
     val c = Hadir.colors
     val t = Hadir.strings
-    val badged = e.badgeAt != null
+    val badged = e.realBadge
+    val weak = !e.acknowledged
     val isIn = e.direction == Direction.IN
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -507,25 +514,26 @@ private fun MoveRow(e: PresenceEvent, fmt: (Instant) -> String, last: Boolean) {
         Pill(
             text = if (isIn) t.entered else t.left,
             fg = when {
-                !badged && !e.manual -> c.muted
+                weak -> c.muted
                 isIn -> c.insideText
                 else -> c.outsideText
             },
             bg = when {
-                !badged && !e.manual -> Color.Transparent
+                weak -> Color.Transparent
                 isIn -> c.goldTint
                 else -> c.coralTint
             },
-            dashed = !badged && !e.manual,
+            dashed = weak,
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             val sub = when {
                 e.manual -> t.eventManual + (e.reason?.let { " · $it" } ?: "")
                 badged -> t.eventBadge
-                else -> t.eventDetected
+                !e.acknowledged -> t.eventDetected
+                else -> t.eventConfirmed
             }
-            Text(sub, fontSize = 13.sp, color = if (badged || e.manual) c.ink2 else c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, fontSize = 13.sp, color = if (e.acknowledged) c.ink2 else c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(e.sources.joinToString(" + ") { it.label(t) }, fontSize = 12.sp, color = c.muted, maxLines = 1)
         }
         Text(fmt(e.at), style = NumberStyle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)

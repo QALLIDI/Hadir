@@ -1,5 +1,6 @@
 package ma.qallidi.hadir.domain.engine
 
+import ma.qallidi.hadir.domain.model.acknowledged
 import ma.qallidi.hadir.domain.model.PresenceEvent
 import ma.qallidi.hadir.domain.model.WorkRules
 import java.time.Duration
@@ -29,7 +30,7 @@ object AlertPlanner {
             out += PlannedAlert(AlertType.TARGET_REACHED, now.plus(rules.dailyTarget.minus(s.inside)))
         }
         events.maxByOrNull { it.at }?.let { last ->
-            if (last.badgeAt == null && !last.manual) out += PlannedAlert(AlertType.MISSED_BADGE, last.at.plus(rules.missedBadgeDelay))
+            if (!last.acknowledged) out += PlannedAlert(AlertType.MISSED_BADGE, last.at.plus(rules.missedBadgeDelay))
         }
         return out.filter { it.at.isAfter(now) }
     }
