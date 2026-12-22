@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RawSignalEntity::class, PresenceEventEntity::class, PresenceEventRevisionEntity::class,
         DayTypeEntity::class, RamadanEntity::class, HrReportEntity::class, HrRecordEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class HadirDatabase : RoomDatabase() {
@@ -38,6 +38,14 @@ abstract class HadirDatabase : RoomDatabase() {
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_hr_record_reportId` ON `hr_record` (`reportId`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_hr_record_day` ON `hr_record` (`day`)")
+            }
+        }
+
+        /** v2 → v3: tamper-evident hash chain columns on raw_signal. Old rows stay unchained (null). */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `raw_signal` ADD COLUMN `prevHash` TEXT")
+                db.execSQL("ALTER TABLE `raw_signal` ADD COLUMN `hash` TEXT")
             }
         }
     }

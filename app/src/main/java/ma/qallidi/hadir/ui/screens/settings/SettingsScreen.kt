@@ -80,6 +80,7 @@ import kotlin.math.roundToInt
 fun SettingsRoute(
     onOpenBadge: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
+    onOpenHealth: () -> Unit = {},
     vm: SettingsViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -87,7 +88,7 @@ fun SettingsRoute(
         vm.onResume()
         onPauseOrDispose { }
     }
-    SettingsScreen(state, vm, onOpenBadge, onOpenPrivacy)
+    SettingsScreen(state, vm, onOpenBadge, onOpenPrivacy, onOpenHealth)
 }
 
 /** Badge & detection: reader, exact positions, Wi-Fi and the badge log (design: Badge & detection). */
@@ -231,13 +232,14 @@ private fun LinkRow(title: String, sub: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onOpenBadge: () -> Unit, onOpenPrivacy: () -> Unit) {
+private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onOpenBadge: () -> Unit, onOpenPrivacy: () -> Unit, onOpenHealth: () -> Unit = {}) {
     val c = Hadir.colors
     val t = Hadir.strings
     val context = LocalContext.current
     val st = state.setup
     val s = state.settings
     val game by vm.game.collectAsStateWithLifecycle(initialValue = ma.qallidi.hadir.domain.game.GameState.EMPTY)
+    val appLock by vm.appLock.collectAsStateWithLifecycle(initialValue = false)
 
     // The result is re-read in onResume, so the callbacks only need to trigger a refresh.
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.onResume() }
@@ -332,6 +334,7 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onOpen
                 Stepper(t.missedAfter, t.minutes(s.missedBadgeMinutes)) { d -> vm.setRule(missed = s.missedBadgeMinutes + d) }
             }
         }
+        LinkRow(t.healthTitle, t.healthSubtitle, onOpenHealth)
         LinkRow(t.badgeDetection, if (state.settings.readers.isEmpty()) t.badgeLinkSetup else t.badgeLinkReady, onOpenBadge)
         Section(t.workplace, t.workplaceSub)
         WorkplaceCard(state, vm)
@@ -553,6 +556,7 @@ private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
                 }
             }
             Toggle(t.showWeather, s.weatherSky) { vm.setWeatherSky(it) }
+            Toggle(t.appLockLabel, appLock) { vm.setAppLock(it) }
             Text(t.weatherNote, fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
         }
     }

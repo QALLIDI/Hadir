@@ -18,6 +18,17 @@ interface RawSignalDao {
 
     @Query("SELECT * FROM raw_signal WHERE source = :source AND kind = :kind AND atUtc BETWEEN :fromUtc AND :toUtc ORDER BY atUtc")
     suspend fun find(source: String, kind: String, fromUtc: Long, toUtc: Long): List<RawSignalEntity>
+
+    /** Latest hash in the chain, or null before the chain started. */
+    @Query("SELECT hash FROM raw_signal WHERE hash IS NOT NULL ORDER BY id DESC LIMIT 1")
+    suspend fun lastHash(): String?
+
+    /** Every signal in insertion order, for integrity verification. */
+    @Query("SELECT * FROM raw_signal ORDER BY id")
+    suspend fun allOrdered(): List<RawSignalEntity>
+
+    @Query("SELECT COUNT(*) FROM raw_signal")
+    suspend fun count(): Int
 }
 
 @Dao

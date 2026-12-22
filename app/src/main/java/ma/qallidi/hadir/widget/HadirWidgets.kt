@@ -11,10 +11,14 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
+import androidx.glance.appwidget.AndroidRemoteViews
+import android.widget.RemoteViews
+import android.os.SystemClock
+import android.util.TypedValue
+import ma.qallidi.hadir.R
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
@@ -41,6 +45,25 @@ private val Coral = ColorProvider(Color(0xFFF2735C))
 private val OnGold = ColorProvider(Color(0xFF1A1206))
 
 private fun t(x: java.time.LocalTime?) = x?.let { Formats.time(it) } ?: "—"
+
+/**
+ * A live, self-ticking timer embedded in a Glance widget. The Android framework redraws a
+ * Chronometer every second on its own, so the number keeps moving with no background work and
+ * even while the app is asleep — which is exactly what the 30-minute widget refresh cannot do.
+ * [baseRealtime] is an elapsed-realtime anchor; counting up it is (now - worked), counting down
+ * it is (now + remaining). Colour and size are applied here so one layout serves every widget.
+ */
+@Composable
+private fun LiveTimer(context: Context, baseRealtime: Long, countDown: Boolean, colorArgb: Int, sizeSp: Float) {
+    AndroidRemoteViews(
+        RemoteViews(context.packageName, R.layout.widget_chrono).apply {
+            setChronometerCountDown(R.id.chrono, countDown)
+            setChronometer(R.id.chrono, baseRealtime, null, true)
+            setTextColor(R.id.chrono, colorArgb)
+            setTextViewTextSize(R.id.chrono, TypedValue.COMPLEX_UNIT_SP, sizeSp)
+        },
+    )
+}
 
 @Composable
 private fun Frame(bg: Color = Bg, content: @Composable () -> Unit) {
@@ -77,86 +100,40 @@ class StatusWidget : GlanceAppWidget() {
                         Text("★ ${d.streak}", style = TextStyle(color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold))
                     }
                 }
-                Spacer(GlanceModifier.height(6.dp))
+                Spacer(GlanceModifier.height(10.dp))
+                // Hero: the live worked timer, with the target quietly beside it. No progress bar —
+                // it only moved every 30 min and looked frozen; the live number carries the progress.
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(hm(d.insideMinutes), style = TextStyle(color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold))
-                    if (d.targetMinutes > 0) Text("  " + s.ofTarget(hm(d.targetMinutes)), style = TextStyle(color = Muted, fontSize = 13.sp))
+                    if (d.inside && !d.finished) {
+                        LiveTimer(context, SystemClock.elapsedRealtime() - d.workedMillis, countDown = false, colorArgb = 0xFFFBF6EE.toInt(), sizeSp = 36f)
+                    } else {
+                        Text(hm(d.insideMinutes), style = TextStyle(color = Ink, fontSize = 36.sp, fontWeight = FontWeight.Bold))
+                    }
+                    if (d.targetMinutes > 0) Text("  " + s.ofTarget(hm(d.targetMinutes)), style = TextStyle(color = Muted, fontSize = 14.sp))
                 }
-                Spacer(GlanceModifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = d.progress,
-                    modifier = GlanceModifier.fillMaxWidth().height(6.dp),
-                    color = Gold,
-                    backgroundColor = ColorProvider(Color(0x33FFFFFF)),
-                )
-                Spacer(GlanceModifier.height(8.dp))
-                Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    Text(
-                        d.lunchMinutes?.let { "${s.lunch} " + s.lunchValue(it, d.lunchLimit) } ?: s.noLunchYet,
-                        style = TextStyle(color = Muted, fontSize = 12.sp),
-                        modifier = GlanceModifier.defaultWeight(),
-                    )
-                    Text(
-                        when {
-                            d.targetMinutes == 0 -> ""
-                            d.remainingMinutes == 0 -> s.done
-                            d.doneAt != null -> "${s.doneAt} ${t(d.doneAt)}"
-                            else -> s.timeLeft(hm(d.remainingMinutes))
-                        },
-                        style = TextStyle(color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Small: time left today. */
-class TimeLeftWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val d = WidgetData.load(context)
-        val s = d.strings
-        provideContent {
-            Frame {
-                Text(s.timeLeftTitle, style = TextStyle(color = Muted, fontSize = 12.sp))
-                Text(
-                    when {
-                        d.targetMinutes == 0 -> "—"
-                        d.remainingMinutes == 0 -> s.done
-                        else -> Formats.hm(s.lang, d.remainingMinutes)
-                    },
-                    style = TextStyle(color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold),
-                )
-                Text(
-                    d.doneAt?.let { s.until(t(it)) } ?: (d.dayLabel ?: if (d.inside) s.insideShort else s.outsideShort),
-                    style = TextStyle(color = if (d.inside) GoldLight else Coral, fontSize = 12.sp),
-                )
-            }
-        }
-    }
-}
-
-/** Small: the streak in gold when the game is on, otherwise this month's balance. */
-class BalanceWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val d = WidgetData.load(context)
-        val s = d.strings
-        provideContent {
-            if (d.gameOn) {
-                Frame(bg = Color(0xFFF7B32B)) {
-                    Text("★", style = TextStyle(color = OnGold, fontSize = 22.sp, fontWeight = FontWeight.Bold))
-                    Text("${d.streak}", style = TextStyle(color = OnGold, fontSize = 34.sp, fontWeight = FontWeight.Bold))
-                    Text(s.daysUnit(d.streak) + " · " + s.streakWidget, style = TextStyle(color = OnGold, fontSize = 12.sp, fontWeight = FontWeight.Bold))
-                    Text(s.xpPlus(d.xpToday), style = TextStyle(color = OnGold, fontSize = 12.sp))
-                }
-            } else {
-                Frame {
-                    Text(s.monthBalance, style = TextStyle(color = Muted, fontSize = 12.sp))
-                    Text(
-                        Formats.signedHm(s.lang, d.monthBalance),
-                        style = TextStyle(color = if (d.monthBalance < 0) Coral else GoldLight, fontSize = 26.sp, fontWeight = FontWeight.Bold),
-                    )
-                    Text(s.vsTargets, style = TextStyle(color = Muted, fontSize = 12.sp))
+                Spacer(GlanceModifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth()) {
+                    Column(modifier = GlanceModifier.defaultWeight()) {
+                        if (d.lunchMinutes != null) {
+                            Text(s.lunch, style = TextStyle(color = Muted, fontSize = 11.sp))
+                            Text(s.lunchValue(d.lunchMinutes, d.lunchLimit), style = TextStyle(color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium))
+                        } else {
+                            Text(s.noLunchYet, style = TextStyle(color = Muted, fontSize = 12.sp))
+                        }
+                    }
+                    if (d.targetMinutes > 0 && !d.finished && d.remainingMinutes > 0 && d.doneAt != null) {
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(s.doneAt, style = TextStyle(color = Muted, fontSize = 11.sp))
+                            Text(t(d.doneAt), style = TextStyle(color = GoldLight, fontSize = 20.sp, fontWeight = FontWeight.Bold))
+                            // The old "Temps restant" widget, folded in: a live countdown to the same finish.
+                            val untilDone = d.doneAtEpochMillis?.minus(System.currentTimeMillis()) ?: 0L
+                            if (d.inside && untilDone > 0) {
+                                LiveTimer(context, SystemClock.elapsedRealtime() + untilDone, countDown = true, colorArgb = 0xFFA9A3AE.toInt(), sizeSp = 12f)
+                            }
+                        }
+                    } else if (d.remainingMinutes == 0 && d.targetMinutes > 0) {
+                        Text(s.done, style = TextStyle(color = GoldLight, fontSize = 16.sp, fontWeight = FontWeight.Bold))
+                    }
                 }
             }
         }
@@ -167,21 +144,12 @@ class StatusWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = StatusWidget()
 }
 
-class TimeLeftWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = TimeLeftWidget()
-}
-
-class BalanceWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = BalanceWidget()
-}
 
 object Widgets {
     /** Called after every presence change and alarm. Cheap when no widget is placed. */
     suspend fun updateAll(context: Context) {
         runCatching {
             StatusWidget().updateAll(context)
-            TimeLeftWidget().updateAll(context)
-            BalanceWidget().updateAll(context)
         }
     }
 }

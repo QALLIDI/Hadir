@@ -190,6 +190,9 @@ class SettingsViewModel @Inject constructor(
         alerts.refresh(null)
     }
 
+    val appLock = settings.appLock
+    fun setAppLock(on: Boolean) = viewModelScope.launch { settings.setAppLock(on) }
+
     fun setGame(
         enabled: Boolean? = null,
         dailyGoals: Int? = null,

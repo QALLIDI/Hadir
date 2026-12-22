@@ -13,6 +13,9 @@ data class RawSignalEntity(
     val atUtc: Long,
     val payloadJson: String? = null,
     val createdAt: Long,
+    /** Tamper-evident chain (DB v3): SHA-256 of prevHash + this row's immutable fields. */
+    val prevHash: String? = null,
+    val hash: String? = null,
 )
 
 @Entity(tableName = "presence_event", indices = [Index("day"), Index("atUtc")])

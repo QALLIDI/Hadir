@@ -123,8 +123,14 @@ class ExportViewModel @Inject constructor(
                     HrMatcher.compare(r.records.filter { !it.day.isBefore(from) && !it.day.isAfter(to) }, days)
                 }
                 val request = ExportRequest(from, to, settings.current().exportName, days, events, comparison)
+                val st = settings.current().language.strings()
+                val integ = when (val v = presence.verifyIntegrity()) {
+                    is ma.qallidi.hadir.domain.evidence.IntegrityChain.Result.Verified -> st.rptIntegrity(true, presence.signalCount())
+                    is ma.qallidi.hadir.domain.evidence.IntegrityChain.Result.Broken -> st.rptIntegrity(false, presence.signalCount())
+                    is ma.qallidi.hadir.domain.evidence.IntegrityChain.Result.Unchained -> null
+                }
                 when (format) {
-                    ExportFormat.PDF -> ReportExporter.pdf(context, request, zone, settings.current().language.strings())
+                    ExportFormat.PDF -> ReportExporter.pdf(context, request, zone, st, integ)
                     ExportFormat.CSV -> ReportExporter.csv(context, request, zone)
                 }
             }

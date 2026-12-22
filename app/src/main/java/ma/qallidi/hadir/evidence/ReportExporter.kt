@@ -43,7 +43,7 @@ object ReportExporter {
     private val stamp = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
     private val fileStamp = DateTimeFormatter.ofPattern("yyyyMMdd")
 
-    fun pdf(context: Context, r: ExportRequest, zone: ZoneId, s: Strings = StringsEn): File {
+    fun pdf(context: Context, r: ExportRequest, zone: ZoneId, s: Strings = StringsEn, integrity: String? = null): File {
         fun day(d: java.time.LocalDate) = "${Formats.weekdayShort(s.lang, d.dayOfWeek)} ${d.format(dayFmt)}"
         val file = target(context, r, "pdf")
         val doc = PdfDocument()
@@ -134,6 +134,7 @@ object ReportExporter {
         }
         requireNotNull(page).canvas.drawText(s.rptManualNote, m, y, muted)
         y += 13f
+        integrity?.let { requireNotNull(page).canvas.drawText(it, m, y, muted); y += 13f }
 
         // Comparison with HR
         r.comparison?.takeIf { it.isNotEmpty() }?.let { comp ->

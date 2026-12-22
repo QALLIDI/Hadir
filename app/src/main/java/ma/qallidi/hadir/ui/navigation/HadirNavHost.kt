@@ -44,6 +44,7 @@ import androidx.navigation.compose.rememberNavController
 import ma.qallidi.hadir.ui.screens.calendar.CalendarRoute
 import ma.qallidi.hadir.ui.screens.compare.CompareRoute
 import ma.qallidi.hadir.ui.screens.export.ExportRoute
+import ma.qallidi.hadir.ui.screens.health.HealthRoute
 import ma.qallidi.hadir.ui.screens.history.HistoryRoute
 import ma.qallidi.hadir.ui.screens.settings.BadgeRoute
 import ma.qallidi.hadir.ui.screens.settings.PrivacyRoute
@@ -90,7 +91,7 @@ fun HadirNavHost(quickFix: Boolean, onQuickFixHandled: () -> Unit) {
     }
     val current = when (val r = entry?.destination?.route ?: "today") {
         "export", "compare" -> "history"
-        "badge", "privacy" -> "settings"
+        "badge", "privacy", "health" -> "settings"
         else -> r
     }
 
@@ -111,6 +112,7 @@ fun HadirNavHost(quickFix: Boolean, onQuickFixHandled: () -> Unit) {
                         onQuickFixHandled = onQuickFixHandled,
                         onOpenSettings = { goTab("settings") },
                         onOpenProgress = { goTab("progress") },
+                        onOpenHealth = { nav.navigate("health") },
                     )
                 }
                 composable("calendar") { CalendarRoute() }
@@ -121,8 +123,9 @@ fun HadirNavHost(quickFix: Boolean, onQuickFixHandled: () -> Unit) {
                 composable("export") { ExportRoute(onBack = { nav.popBackStack() }) }
                 composable("compare") { CompareRoute(onBack = { nav.popBackStack() }) }
                 composable("settings") {
-                    SettingsRoute(onOpenBadge = { nav.navigate("badge") }, onOpenPrivacy = { nav.navigate("privacy") })
+                    SettingsRoute(onOpenBadge = { nav.navigate("badge") }, onOpenPrivacy = { nav.navigate("privacy") }, onOpenHealth = { nav.navigate("health") })
                 }
+                composable("health") { HealthRoute(onBack = { nav.popBackStack() }, onOpenSettings = { nav.navigate("settings") }) }
                 composable("badge") { BadgeRoute(onBack = { nav.popBackStack() }) }
                 composable("privacy") { PrivacyRoute(onBack = { nav.popBackStack() }) }
             }

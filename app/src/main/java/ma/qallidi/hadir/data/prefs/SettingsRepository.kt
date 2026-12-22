@@ -165,11 +165,29 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val placeReader = stringPreferencesKey("place_reader")
         val placeDesk = stringPreferencesKey("place_desk")
         val placeDoor = stringPreferencesKey("place_door")
+        val lastSignal = longPreferencesKey("last_signal_at")
+        val appLock = booleanPreferencesKey("app_lock")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { it.toSettings() }
 
     suspend fun current(): AppSettings = settings.first()
+
+    /**
+     * When the last detection of any kind happened. Deliberately NOT part of AppSettings, so writing
+     * it on every signal doesn't churn the settings flow or the auto-backup. Used by Detection Health.
+     */
+    suspend fun setLastSignal(millis: Long) {
+        context.settingsStore.edit { it[K.lastSignal] = millis }
+    }
+
+    suspend fun lastSignal(): Long? = context.settingsStore.data.first()[K.lastSignal]
+
+    val appLock: Flow<Boolean> = context.settingsStore.data.map { it[K.appLock] ?: false }
+
+    suspend fun setAppLock(on: Boolean) {
+        context.settingsStore.edit { it[K.appLock] = on }
+    }
 
     suspend fun setWorkplace(lat: Double, lng: Double, radiusM: Int) {
         context.settingsStore.edit {

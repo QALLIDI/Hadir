@@ -3,6 +3,7 @@
 
     <!-- Detection (DAT §6.1). Location never leaves the phone. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
@@ -103,35 +104,13 @@
         <receiver
             android:name=".widget.StatusWidgetReceiver"
             android:exported="true"
-            android:label="Hadir · Today">
+            android:label="Hadir">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_status_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.TimeLeftWidgetReceiver"
-            android:exported="true"
-            android:label="Hadir · Time left">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_timeleft_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.BalanceWidgetReceiver"
-            android:exported="true"
-            android:label="Hadir · Balance">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_balance_info" />
         </receiver>
 
         <!-- Shares exported reports (cache/exports only). -->
