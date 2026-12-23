@@ -1,95 +1,128 @@
-# Hadir · حاضر
+<p align="center"><img src="docs/images/logo.png" width="128" alt="Hadir logo: a violet ring filling up around a person"></p>
 
-Personal Android app that tracks time inside and outside the office building, detects STid badge events and keeps an independent, trustworthy work-time log.
+<h1 align="center">Hadir · حاضر</h1>
 
-- Architecture and plan: [`docs/DAT.md`](docs/DAT.md)
-- Rules for coding with Claude Code: [`CLAUDE.md`](CLAUDE.md)
+<p align="center"><b>Know how long you've really been at work.</b><br>
+An Android app that records when you enter and leave the office, and keeps the proof on your phone.</p>
 
-## Get the APK
+<p align="center"><a href="https://github.com/QALLIDI/Hadir/releases/tag/latest"><b>Download the latest APK</b></a></p>
 
-**Easiest:** open [Releases](https://github.com/QALLIDI/Hadir/releases) on your phone. Each release has two APKs: `Hadir-x.apk` (the real app) and `Hadir-TEST-x.apk` (a separate **Hadir Test** app with test buttons, installs next to the real one and has its own data).
+![The Today screen in the four colour themes](docs/images/themes.png)
 
-- **latest** (pre-release) is rebuilt on every push to `main`.
-- Tags like `v0.3.0` make a normal release: `git tag v0.3.0 && git push origin v0.3.0`.
+*Hadir* (حاضر) means "present" in Arabic. The pictures on this page are design mockups with sample data.
 
-Every APK is signed with the same Hadir key (GitHub secrets `HADIR_KEYSTORE_BASE64`, `HADIR_KEYSTORE_PASSWORD`, `HADIR_KEY_ALIAS`, `HADIR_KEY_PASSWORD`), so a new version installs over the old one and keeps your data.
+## What it does
 
-### From the Actions tab
+- **Live timer:** time worked today, time left and the time your day is done.
+- **Automatic entries and exits:** from your STid badge, with GPS and office Wi-Fi as backup.
+- **Honest record:** a badge is shown as "real time"; a GPS or Wi-Fi detection is clearly marked "not a badge"; anything you add by hand is marked as manual.
+- **Alerts:** missed badge, lunch limit, daily target reached.
+- **History and calendar:** weeks, months, balance, leave, sick days, Moroccan holidays and Ramadan hours.
+- **Reports:** export to PDF or CSV, and compare day by day with the report from HR.
+- **Extras:** home-screen widget, quick-settings tile, four colour themes, fingerprint lock, optional points and streaks.
+- **English, French and Arabic.**
 
-Every push to `main` runs **GitHub Actions → Android APK**:
+![The home-screen widget in the four colour themes](docs/images/widgets.png)
 
-1. Unit tests of the domain engine (`testDebugUnitTest`).
-2. Debug APK build (`assembleDebug`).
+## What you need
 
-Open the run in the **Actions** tab, scroll to **Artifacts** and download `hadir-debug-<run>`. Unzip it and install `app-debug.apk` on your phone (allow "install unknown apps" for your browser or file manager).
+- An Android phone with **Android 8 or newer** and Google Play services. There is no iPhone version.
+- For real badge times: **STid Mobile ID** on the same phone, used to badge at your office.
 
-## Status
+No STid? Hadir still works with GPS and Wi-Fi, but moves are then marked "Detected · not a badge", and you can add or correct them by hand.
 
-**Badge detection** (this commit)
+## Install
 
-- New logo: Logo F "Clock check" (app icon and notification icon).
+1. On your phone, open the [latest release](https://github.com/QALLIDI/Hadir/releases/tag/latest).
+2. Download **`Hadir-….apk`**. (`Hadir-TEST-….apk` is a separate test app with fake signals: you don't need it.)
+3. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
 
-- Screens match the design: Settings › **Badge & detection** (reader, exact positions, Wi-Fi, recent badges) and Settings › **Privacy & backup** (save/restore settings) are now their own screens.
+To update later, install the new APK over the old one. Your data stays.
 
-- Exact positions (Settings › Badge): badge reader, desk, company door. After each badge Hadir checks where you went (desk = entry, door = exit), fixes a wrong entry/exit and ignores walking past the reader. The office zone is centred on the desk.
+## Set it up (about 10 minutes)
 
-- Settings survive a reinstall: automatic copy in Downloads/Hadir/hadir-settings.json, Settings › Backup to save/restore, and Google backup for settings + history.
+Do steps 1 and 2 anywhere, and steps 3 to 5 at the office.
 
-- Day finished: leaving after reaching your target ends the day: no running timer (app, notification, widget), and the time after you left no longer counts as outside.
+### 1. Allow what Hadir needs
 
-- Main signal: STid's "Successful identification : ATTIJARIWAFAv1" panel, read by Hadir's accessibility service (STid app only; Setup › See STid badges).
+Open **Settings** in Hadir and go through the **Setup** list:
 
-- STid Mobile ID only vibrates when you badge (no notification), so Hadir now notices the office STid reader over Bluetooth: being right next to it counts as a badge.
-- Settings › Badge › **Find my reader**: stand at the entrance reader, pick the strongest device. Sensitivity slider (dBm).
-- A reader badge records the entry/exit by itself (no GPS needed); GPS or Wi-Fi within 5 minutes just add to the same event.
-- STid's permanent "Bluetooth enabled" notification (shown when the STid app is opened) is ignored, so it's never counted as a badge.
-- Fixes: profile photo row layout, moon position.
+| Step | Why |
+|---|---|
+| Precise location | To know when you reach the office |
+| Location all the time | Choose **Allow all the time**, so it works with the app closed |
+| Notifications | Timer and alerts |
+| Alerts on time *(optional)* | Otherwise alerts may be a few minutes late |
+| See STid badges | Turns on Hadir's accessibility service, which reads only the STid app's success screen |
+| Nearby devices | To notice the badge reader over Bluetooth |
+| No battery limits *(optional, recommended)* | Stops Android from pausing detection |
 
-**M6 – final design and widgets** (this commit)
+If Android says **"Restricted setting"** at the STid step: open the phone's *App info* for Hadir, tap **⋮**, then **Allow restricted settings**, and try again.
 
-- Design: live weather sky behind every screen (sunny, cloudy, rain, storm, fog; night version in dark mode) from the office's weather; Urbanist + Inter fonts; profile photo and initials; theme switch (System / Light / Dark) in Settings › Appearance.
-- Widgets: Today (status, worked/target, lunch, done at), Time left, Month balance.
-- Quick-settings tile: shows inside/outside, tap to add a missed event.
-- Notification buttons: "I badged" (marks the badge, logged as a manual confirmation) and "Fix it".
+### 2. Enter your work rules
 
-**M4 – history and calendar · M5 – evidence** (this commit)
+Under **Work**, set your daily target, lunch limit and missed-badge delay. Your work week and Ramadan dates are in the **Calendar** tab.
 
-- History: week/month bars against the target, totals, balance, average arrival and lunch, day list.
-- Calendar: month grid, tap a day to mark leave, sick, holiday, remote or off; work week; Moroccan public holidays built in; Ramadan dates (estimated, adjustable, confirmable) with a 6h target and no lunch alerts.
-- Today and alerts use the day's real target (holiday, Ramadan, day off).
-- Export: PDF (A4 attendance record) or CSV for a week, month or 3 months, shared from the phone.
-- Compare with HR: import the HR report (Excel or CSV), pick the columns once, see matches, differences and missing days, share the comparison as PDF.
-- Release builds: R8-optimised, not debuggable, no test buttons.
+### 3. Set your workplace
 
-**M3 – badge and Wi-Fi** (this commit)
+At the office entrance, tap **Use my current location**. You can also paste coordinates or a Maps link. A radius of 150 m suits most buildings.
 
-- STid: reads only STid Mobile ID's notifications (observe-only). Every one is classified (badge, failed, duplicate…) and shown in Settings › Badge › Recent STid notifications, so the rules can be tuned to STid's real wording. Badges confirm the current entry/exit, or mark one by themselves.
-- Office Wi-Fi: add the network from Settings; connecting to it records an entry (merged with GPS). Losing it is kept as evidence only.
-- Releases on GitHub with a stable signing key.
+### 4. Save your badge reader
 
-**M2 – real detection and alerts**
+Open **Badge & detection**. Stand right in front of the reader, tap **Find my reader** and choose the device with the strongest signal.
 
-- Settings tab: setup checklist (location, "all the time", notifications, exact alarms, battery), office zone from your current location or pasted coordinates / Maps link, radius 100–300 m, work rules, alert switches.
-- Office geofence (Google Play services), restored after reboot and app update.
-- Ongoing notification with a live inside/outside timer; enter/leave notifications.
-- Alerts: lunch ends in 10 min, lunch limit passed, daily target reached, missed badge. Each alarm re-checks your log before it fires, so a stale alert never shows.
-- Today shows a "Finish setup" banner until the office is set and permissions are granted.
-- Domain: `AlertPlanner` (when alerts fire) with unit tests, next to `FusionEngine` and `DayCalculator`.
+Then, under **Exact positions**, stand at each spot (reader, desk, door) and tap **I'm here**. This is how Hadir tells an entry from an exit.
 
-**M1 – skeleton**: project, domain engine, Today screen, manual events, debug **Test signals** buttons (still there; STid and Wi-Fi detection arrive in M3).
+### 5. Add the office Wi-Fi (optional)
 
-### Try M2 on the phone
+On the same screen, connect to the office Wi-Fi and tap **Add**.
 
-1. Install the APK, open **Settings** and tap **Allow** on each step. For "Location all the time" choose **Allow all the time**.
-2. At the office entrance, tap **Use my current location** (or paste coordinates). Keep 150 m unless exits are missed.
-3. Walk out and back in: the notification timer switches between *Inside* and *Outside* within a minute or two (geofences are not instant).
-4. On Xiaomi/Oppo/Samsung, also allow autostart / no battery restriction for Hadir if the timer stops updating.
+### 6. Make it yours
 
-## Build locally (optional)
+Under **Appearance**, choose the language, a theme (Gold, Velvet, Violet or Azure) and the fingerprint lock. To add the widget, long-press your home screen, choose **Widgets**, then **Hadir**.
 
-Open the folder in Android Studio (it creates the Gradle wrapper), or with Gradle 8.11.1 installed:
+## Use it every day
+
+1. **Badge as usual.** Hadir records the entry or exit by itself.
+2. **Look at the widget or the Today screen** to see the time left.
+3. **Forgot to badge?** Badge if you still can. Otherwise tap **Add a missed event** on Today and give the reason: the entry is marked as manual.
+4. **Leaving early?** Once outside, tap **Finish the day**.
+5. **Need proof?** Go to **History › Export evidence** for a PDF or CSV, or **Compare with the HR file** to see the differences.
+
+## If something doesn't work
+
+| Problem | Try this |
+|---|---|
+| Nothing is detected | **Settings › Detection health** shows what is blocked, with a **Fix** button |
+| It stops after a few hours | Remove battery limits for Hadir. On Honor, Xiaomi, Oppo or Samsung, also allow auto-start |
+| Badges are missed | In **Badge & detection**, move the reader sensitivity towards −90 |
+| Walking past the reader counts as a badge | Move the sensitivity towards −50, and save the desk and door positions |
+| The café next door counts as the office | Make the workplace radius smaller |
+| The widget looks old | Open Hadir once, or remove the widget and add it again |
+
+## Privacy
+
+- Your times, places and badges stay **on your phone**. No account, no ads, no tracking.
+- The internet is used only for the weather, which sends your office position rounded to about 1 km to Open-Meteo.
+- Hadir never stores the card number shown by STid.
+- If Google backup is on for your phone, Android can include Hadir's data in it.
+- Settings are also copied to `Downloads/Hadir/hadir-settings.json`, so you can restore them after a reinstall.
+
+**Hadir only observes.** It doesn't badge for you, and it can't open doors or send anything to the badge reader. It's a personal record, not your employer's official one.
+
+## For developers
+
+- [Architecture and rules](docs/DAT.md) · [Changelog](docs/CHANGELOG.md) · [Coding rules](CLAUDE.md) · [Third-party licences](docs/THIRD_PARTY.md)
+- Kotlin, Jetpack Compose, Room, Hilt, Glance. Minimum SDK 26.
+
+Open the folder in Android Studio, or with Gradle 8.11.1:
 
 ```bash
 gradle testDebugUnitTest assembleDebug
 ```
-Made by : QALLIDI MOHAMMEED AMINE & Claude Pro - 2026
+
+Every push to `main` runs the tests, builds the APKs and replaces the **latest** release. A tag such as `v2.8.0` makes a normal release. APKs are signed with one key, kept in the GitHub secrets `HADIR_KEYSTORE_BASE64`, `HADIR_KEYSTORE_PASSWORD`, `HADIR_KEY_ALIAS` and `HADIR_KEY_PASSWORD`, so updates install over each other.
+
+---
+
+Made by **QALLIDI Mohammed Amine** with Claude · 2026
