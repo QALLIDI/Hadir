@@ -44,6 +44,7 @@ private class Paint(val bg: Color, val ink: Color, val muted: Color, val accent:
 private fun paintOf(style: AppStyle) = when (style) {
     AppStyle.GOLD -> Paint(Color(0xF21A1923), Color(0xFFFBF6EE), Color(0xFFA9A3AE), Color(0xFFFFC94D), Color(0xFFF7B32B), Color(0xFFF2735C))
     AppStyle.VELVET -> Paint(Color(0xF2341226), Color(0xFFFCF2F0), Color(0xFFC9ABB5), Color(0xFFF2D3A6), Color(0xFFE9C08A), Color(0xFFFF8AAB))
+    AppStyle.VIOLET -> Paint(Color(0xF76A10CF), Color(0xFFFFFFFF), Color(0xFFE9DAFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFFFD3DF))
     AppStyle.AZURE -> Paint(Color(0xF7FFFFFF), Color(0xFF16223B), Color(0xFF56627C), Color(0xFF1D4ED8), Color(0xFF2563EB), Color(0xFFA83D06))
 }
 

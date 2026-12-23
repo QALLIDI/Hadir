@@ -68,6 +68,12 @@ data class HadirColors(
     val tiles: List<Color> = emptyList(),
     /** Far end of the day's progress bar, which starts at [gold]. */
     val barEnd: Color = outside,
+    val cardRadius: Dp = 20.dp,
+    /** "Entry" pills in the list of moves. */
+    val entryTint: Color = goldTint,
+    val entryText: Color = insideText,
+    /** Colours for content on [hero], when the hero is too dark for the normal ones (see [OnHero]). */
+    val onHero: HadirColors? = null,
 ) {
     fun tile(index: Int): Brush? = if (tiles.isEmpty()) null else SolidColor(tiles[index % tiles.size])
 }
@@ -130,6 +136,39 @@ private val Velvet = HadirColors(
     navOn = Color(0xFFE9C08A), navOnInk = Color(0xFF2A0F18),
 )
 
+/** Violet: white rounded cards on lavender, a saturated violet hero with white text, green entries. Always light. */
+private val VioletBase = HadirColors(
+    bg = Color(0xFFF1F0F8),
+    glowGold = Brush.radialGradient(listOf(Color(0x247A00E6), Color.Transparent), center = Offset(0f, 0f), radius = 1100f),
+    glowCoral = Brush.radialGradient(listOf(Color(0x1A9A3FFF), Color.Transparent), center = Offset(Float.POSITIVE_INFINITY, 0f), radius = 1000f),
+    ink = Color(0xFF17131F), ink2 = Color(0xFF403A4D), muted = Color(0xFF676172),
+    surface = Color(0xFFFFFFFF), card = Color(0xFFFFFFFF), line = Color(0x1217131F), border = Color(0x4D7A00E6),
+    track = Color(0x147A00E6),
+    inside = Color(0xFF7A00E6), insideText = Color(0xFF6B00CC),
+    outside = Color(0xFFD6275A), outsideText = Color(0xFFB91C4A),
+    insideContainer = Brush.linearGradient(listOf(Color(0xFFEEDFFF), Color(0xFFFFFFFF))),
+    outsideContainer = Brush.linearGradient(listOf(Color(0xFFFFE3EB), Color(0xFFFFFFFF))),
+    gold = Color(0xFF7A00E6), onGold = Color(0xFFFFFFFF), goldTint = Color(0x1F7A00E6), coralTint = Color(0x1FD6275A),
+    hero = Brush.linearGradient(listOf(Color(0xFF8E30FA), Color(0xFF7414DB), Color(0xFF5600A3))),
+    button = Color(0xFF17131F), buttonInk = Color(0xFFFFFFFF),
+    navPill = Color(0xFFFFFFFF), navInk = Color(0xFF6F697B),
+    dashed = Color(0x5217131F),
+    navOn = Color(0xFF7A00E6), navOnInk = Color(0xFFFFFFFF),
+    cardShadow = 3.dp,
+    cardRadius = 26.dp,
+    entryTint = Color(0xFFE3F6EA), entryText = Color(0xFF0B7538),
+)
+
+private val Violet = VioletBase.copy(
+    onHero = VioletBase.copy(
+        ink = Color(0xFFFFFFFF), ink2 = Color(0xFFF5EBFF), muted = Color(0xFFEFE2FF),
+        surface = Color(0xFF7414DB), line = Color(0x33FFFFFF), border = Color(0x80FFFFFF), track = Color(0x38FFFFFF),
+        inside = Color(0xFFFFFFFF), insideText = Color(0xFFFFFFFF), outsideText = Color(0xFFFFFFFF),
+        gold = Color(0xFFFFFFFF), onGold = Color(0xFF5600A3), goldTint = Color(0x30FFFFFF), coralTint = Color(0x30FFFFFF),
+        barEnd = Color(0xFFE0C4FF),
+    ),
+)
+
 /** Azure: white cards with soft shadows, blue accent, pastel tiles. Always light. */
 private val Azure = HadirColors(
     bg = Color(0xFFF7F9FD),
@@ -153,16 +192,18 @@ private val Azure = HadirColors(
     tiles = listOf(Color(0xFFE8F6F0), Color(0xFFE1EDFD), Color(0xFFFFF4E3), Color(0xFFEFECFD)),
 )
 
-/** [dark] only matters for the original look: Velvet is always dark, Azure always light. */
+/** [dark] only matters for the original look: Velvet is always dark, Violet and Azure always light. */
 fun paletteOf(style: AppStyle, dark: Boolean): HadirColors = when (style) {
     AppStyle.GOLD -> if (dark) GoldDark else GoldLight
     AppStyle.VELVET -> Velvet
+    AppStyle.VIOLET -> Violet
     AppStyle.AZURE -> Azure
 }
 
 fun AppStyle.isDark(modeDark: Boolean): Boolean = when (this) {
     AppStyle.GOLD -> modeDark
     AppStyle.VELVET -> true
+    AppStyle.VIOLET -> false
     AppStyle.AZURE -> false
 }
 
@@ -197,6 +238,13 @@ fun HadirTheme(dark: Boolean = isSystemInDarkTheme(), style: AppStyle = AppStyle
     ) {
         MaterialTheme(colorScheme = scheme, typography = hadirTypography(lang), content = content)
     }
+}
+
+/** Wrap a card painted with [HadirColors.hero]: inside, `Hadir.colors` are readable on it. */
+@Composable
+fun OnHero(content: @Composable () -> Unit) {
+    val c = Hadir.colors
+    CompositionLocalProvider(LocalHadirColors provides (c.onHero ?: c), content = content)
 }
 
 /**

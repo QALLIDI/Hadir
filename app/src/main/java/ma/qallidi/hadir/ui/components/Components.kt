@@ -127,11 +127,11 @@ fun BackLink(onBack: () -> Unit) {
     }
 }
 
-/** v2 card: surface, hairline border, 20 dp corners. */
+/** v2 card: surface, hairline border, the theme's corners (20 dp in the original). */
 @Composable
 fun V2Card(modifier: Modifier = Modifier, brush: androidx.compose.ui.graphics.Brush? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Hadir.colors
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(c.cardRadius)
     Column(
         modifier
             .fillMaxWidth()

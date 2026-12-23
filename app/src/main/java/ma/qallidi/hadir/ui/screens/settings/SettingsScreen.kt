@@ -74,6 +74,7 @@ import ma.qallidi.hadir.ui.lock.AppLock
 import ma.qallidi.hadir.ui.lock.fragmentActivity
 import ma.qallidi.hadir.ui.components.softShadow
 import ma.qallidi.hadir.ui.theme.Hadir
+import ma.qallidi.hadir.ui.theme.OnHero
 import ma.qallidi.hadir.ui.theme.paletteOf
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -142,19 +143,22 @@ fun PrivacyRoute(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val t = Hadir.strings
     ma.qallidi.hadir.ui.components.HadirScreen(t.privacyBackup, onBack = onBack) {
         Message(state, vm)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(c.hero)
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.Lock, null, tint = c.insideText, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(t.storedOnly, fontWeight = FontWeight.SemiBold, color = c.ink)
-                Text(t.storedOnlySub, fontSize = 12.sp, color = c.ink2)
+        OnHero {
+            val c = Hadir.colors
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(c.hero)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Lock, null, tint = c.insideText, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(t.storedOnly, fontWeight = FontWeight.SemiBold, color = c.ink)
+                    Text(t.storedOnlySub, fontSize = 12.sp, color = c.ink2)
+                }
             }
         }
         Section(t.keptTitle, null)
@@ -557,13 +561,17 @@ private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
                 ).forEach { (l, label) -> GoldChip(s.language == l, label) { vm.setLanguage(l) } }
             }
             Text(t.theme, color = c.ink, fontSize = 14.sp, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp))
-            Row(
+            Column(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                AppStyle.entries.forEach { st -> StyleTile(st, s.style == st, Modifier.weight(1f)) { vm.setStyle(st) } }
+                AppStyle.entries.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { st -> StyleTile(st, s.style == st, Modifier.weight(1f)) { vm.setStyle(st) } }
+                    }
+                }
             }
-            // Velvet is always dark and Azure always light, so the mode only applies to the original.
+            // The other themes have a single, fixed look, so the mode only applies to the original.
             if (s.style == AppStyle.GOLD) androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { m ->
                     GoldChip(s.theme == m, when (m) { ThemeMode.SYSTEM -> t.themeSystem; ThemeMode.LIGHT -> t.themeLight; ThemeMode.DARK -> t.themeDark }) {
@@ -612,7 +620,7 @@ private fun StyleTile(style: AppStyle, selected: Boolean, modifier: Modifier, on
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Box(Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(7.dp)).background(p.hero)) {
-                Box(Modifier.padding(6.dp).size(12.dp).clip(CircleShape).background(p.gold))
+                Box(Modifier.padding(6.dp).size(12.dp).clip(CircleShape).background((p.onHero ?: p).gold))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Box(Modifier.weight(1f).height(9.dp).clip(CircleShape).background(p.gold))
@@ -985,10 +993,10 @@ private fun Card(content: @Composable () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .softShadow(RoundedCornerShape(20.dp))
-            .clip(RoundedCornerShape(20.dp))
+            .softShadow(RoundedCornerShape(Hadir.colors.cardRadius))
+            .clip(RoundedCornerShape(Hadir.colors.cardRadius))
             .background(Hadir.colors.surface)
-            .border(1.dp, Hadir.colors.line, RoundedCornerShape(20.dp)),
+            .border(1.dp, Hadir.colors.line, RoundedCornerShape(Hadir.colors.cardRadius)),
     ) { content() }
 }
 

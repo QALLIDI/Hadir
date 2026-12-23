@@ -100,6 +100,7 @@ import ma.qallidi.hadir.ui.components.Pill
 import ma.qallidi.hadir.ui.components.V2Card
 import ma.qallidi.hadir.ui.components.rememberScreenSpec
 import ma.qallidi.hadir.ui.theme.Hadir
+import ma.qallidi.hadir.ui.theme.OnHero
 import ma.qallidi.hadir.ui.theme.NumberStyle
 import java.time.DayOfWeek
 import java.time.Duration
@@ -187,7 +188,7 @@ fun TodayScreen(
         if (setupNeeded) SetupBanner(onOpenSettings)
         ma.qallidi.hadir.ui.screens.health.DetectionHealthBanner(onOpenHealth)
 
-        Hero(state, fmt, onResume = { onEvent(TodayEvent.SetDayEnded(false)) })
+        OnHero { Hero(state, fmt, onResume = { onEvent(TodayEvent.SetDayEnded(false)) }) }
 
         if (state.events.isNotEmpty() && !s.isInside && !s.finished) {
             HButton(t.finishDay, onClick = { confirmFinish = true }, kind = ButtonKind.PRIMARY, icon = Icons.Filled.Check)
@@ -513,12 +514,12 @@ private fun MoveRow(e: PresenceEvent, fmt: (Instant) -> String, last: Boolean) {
             text = if (isIn) t.entered else t.left,
             fg = when {
                 weak -> c.muted
-                isIn -> c.insideText
+                isIn -> c.entryText
                 else -> c.outsideText
             },
             bg = when {
                 weak -> Color.Transparent
-                isIn -> c.goldTint
+                isIn -> c.entryTint
                 else -> c.coralTint
             },
             dashed = weak,

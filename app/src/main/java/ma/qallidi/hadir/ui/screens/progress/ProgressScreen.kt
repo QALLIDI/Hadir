@@ -47,6 +47,7 @@ import ma.qallidi.hadir.ui.components.Pill
 import ma.qallidi.hadir.ui.components.SectionLabel
 import ma.qallidi.hadir.ui.components.V2Card
 import ma.qallidi.hadir.ui.theme.Hadir
+import ma.qallidi.hadir.ui.theme.OnHero
 import ma.qallidi.hadir.ui.theme.NumberStyle
 import javax.inject.Inject
 
@@ -78,22 +79,25 @@ private fun ProgressScreen(state: ProgressUiState) {
 
         // Level card
         val level = g.level
-        V2Card(brush = c.hero) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(c.gold), contentAlignment = Alignment.Center) {
-                        Text("${level.number}", style = NumberStyle, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onGold)
+        OnHero {
+            val c = Hadir.colors
+            V2Card(brush = c.hero) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(c.gold), contentAlignment = Alignment.Center) {
+                            Text("${level.number}", style = NumberStyle, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onGold)
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text(t.levelN(level.number), color = c.insideText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(t.rank(level.number), color = c.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text(t.levelN(level.number), color = c.insideText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text(t.rank(level.number), color = c.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Bar(if (level.toNext == 0) 0f else (g.totalXp - level.startXp).toFloat() / level.toNext)
+                    Row {
+                        Text(t.xpOf(g.totalXp, level.nextXp), color = c.ink2, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(t.xpToNext(level.nextXp - g.totalXp, level.number + 1), color = c.muted, fontSize = 12.sp)
                     }
-                }
-                Bar(if (level.toNext == 0) 0f else (g.totalXp - level.startXp).toFloat() / level.toNext)
-                Row {
-                    Text(t.xpOf(g.totalXp, level.nextXp), color = c.ink2, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text(t.xpToNext(level.nextXp - g.totalXp, level.number + 1), color = c.muted, fontSize = 12.sp)
                 }
             }
         }

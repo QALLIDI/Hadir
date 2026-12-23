@@ -262,6 +262,7 @@ object StringsAr : Strings {
     override fun styleName(s: ma.qallidi.hadir.domain.model.AppStyle) = when (s) {
         ma.qallidi.hadir.domain.model.AppStyle.GOLD -> "ذهبي"
         ma.qallidi.hadir.domain.model.AppStyle.VELVET -> "مخملي"
+        ma.qallidi.hadir.domain.model.AppStyle.VIOLET -> "بنفسجي"
         ma.qallidi.hadir.domain.model.AppStyle.AZURE -> "لازوردي"
     }
     override val language = "اللغة"
