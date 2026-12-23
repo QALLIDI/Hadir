@@ -84,7 +84,11 @@ class StatusWidget : GlanceAppWidget() {
         val s = d.strings
         fun hm(m: Int) = Formats.hm(s.lang, m)
         // Room for the 36 sp number at the phone's own text size (48 sp, as in widget_chrono_hero.xml).
-        val heroHeight = (48 * context.resources.configuration.fontScale).dp
+        val fontScale = context.resources.configuration.fontScale
+        val heroHeight = (48 * fontScale).dp
+        // The finish column needs its own size too: an embedded timer doesn't widen it, it gets cut (64 sp wide, 18 sp high).
+        val finishWidth = (84 * fontScale).dp
+        val countdownHeight = (18 * fontScale).dp
         provideContent {
             Frame {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth()) {
@@ -124,13 +128,15 @@ class StatusWidget : GlanceAppWidget() {
                         }
                     }
                     if (d.targetMinutes > 0 && !d.finished && d.remainingMinutes > 0 && d.doneAt != null) {
-                        Column(horizontalAlignment = Alignment.End) {
+                        Column(horizontalAlignment = Alignment.End, modifier = GlanceModifier.width(finishWidth)) {
                             Text(s.doneAt, style = TextStyle(color = Muted, fontSize = 11.sp))
                             Text(t(d.doneAt), style = TextStyle(color = GoldLight, fontSize = 20.sp, fontWeight = FontWeight.Bold))
                             // The old "Temps restant" widget, folded in: a live countdown to the same finish.
                             val untilDone = d.doneAtEpochMillis?.minus(System.currentTimeMillis()) ?: 0L
                             if (d.inside && untilDone > 0) {
-                                LiveTimer(context, R.layout.widget_chrono, SystemClock.elapsedRealtime() + untilDone, countDown = true, colorArgb = 0xFFA9A3AE.toInt())
+                                Box(modifier = GlanceModifier.fillMaxWidth().height(countdownHeight), contentAlignment = Alignment.CenterEnd) {
+                                    LiveTimer(context, R.layout.widget_chrono, SystemClock.elapsedRealtime() + untilDone, countDown = true, colorArgb = 0xFFA9A3AE.toInt())
+                                }
                             }
                         }
                     } else if (d.remainingMinutes == 0 && d.targetMinutes > 0) {
