@@ -3,6 +3,9 @@ package ma.qallidi.hadir.widget
 import android.content.Context
 import android.content.res.Resources
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
@@ -39,18 +42,23 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import ma.qallidi.hadir.MainActivity
 import ma.qallidi.hadir.domain.model.AppStyle
 import ma.qallidi.hadir.i18n.Formats
+
+/** How much the widget hides the wallpaper; the text itself stays solid. */
+private const val OPACITY = 0.7f
 
 /** The widget's colours for each theme (Glance can't read the Compose theme). */
 private class Paint(val bg: Color, val ink: Color, val muted: Color, val accent: Color, val star: Color, val out: Color)
 
 private fun paintOf(style: AppStyle) = when (style) {
-    AppStyle.GOLD -> Paint(Color(0xF21A1923), Color(0xFFFBF6EE), Color(0xFFA9A3AE), Color(0xFFFFC94D), Color(0xFFF7B32B), Color(0xFFF2735C))
-    AppStyle.VELVET -> Paint(Color(0xF2341226), Color(0xFFFCF2F0), Color(0xFFC9ABB5), Color(0xFFF2D3A6), Color(0xFFE9C08A), Color(0xFFFF8AAB))
-    AppStyle.VIOLET -> Paint(Color(0xF76A10CF), Color(0xFFFFFFFF), Color(0xFFE9DAFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFFFD3DF))
-    AppStyle.AZURE -> Paint(Color(0xF7FFFFFF), Color(0xFF16223B), Color(0xFF56627C), Color(0xFF1D4ED8), Color(0xFF2563EB), Color(0xFFA83D06))
+    AppStyle.GOLD -> Paint(Color(0xFF1A1923), Color(0xFFFBF6EE), Color(0xFFC9C4CC), Color(0xFFFFC94D), Color(0xFFF7B32B), Color(0xFFF2735C))
+    AppStyle.VELVET -> Paint(Color(0xFF341226), Color(0xFFFCF2F0), Color(0xFFDCC5CD), Color(0xFFF2D3A6), Color(0xFFE9C08A), Color(0xFFFF8AAB))
+    AppStyle.VIOLET -> Paint(Color(0xFF6A10CF), Color(0xFFFFFFFF), Color(0xFFF3EAFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFFFD3DF))
+    AppStyle.AZURE -> Paint(Color(0xFFFFFFFF), Color(0xFF16223B), Color(0xFF3B465E), Color(0xFF1A44BF), Color(0xFF1A44BF), Color(0xFF8F3303))
 }
 
 private fun t(x: java.time.LocalTime?) = x?.let { Formats.time(it) } ?: "—"
@@ -79,7 +87,7 @@ private fun Frame(bg: Color, content: @Composable ColumnScope.() -> Unit) {
     Column(
         GlanceModifier
             .fillMaxSize()
-            .background(bg)
+            .background(bg.copy(alpha = OPACITY))
             .cornerRadius(24.dp)
             .padding(14.dp)
             .clickable(actionStartActivity<MainActivity>()),
@@ -94,10 +102,8 @@ class StatusWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(small, big))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val d = WidgetData.load(context)
-        val s = d.strings
-        val p = paintOf(d.style)
-        fun hm(m: Int) = Formats.hm(s.lang, m)
+        val firstTick = Widgets.tick.value
+        val first = WidgetData.load(context)
         // Room for the 36 sp number at the phone's own text size (48 sp, as in widget_chrono_hero.xml).
         val fontScale = context.resources.configuration.fontScale
         val heroHeight = (48 * fontScale).dp
@@ -105,6 +111,13 @@ class StatusWidget : GlanceAppWidget() {
         val finishWidth = (84 * fontScale).dp
         val countdownHeight = (18 * fontScale).dp
         provideContent {
+            // Glance keeps a refreshed widget alive for a while and then only redraws it, without calling
+            // provideGlance again. So the data is reloaded here on every tick (new theme, badge, language…).
+            val tick by Widgets.tick.collectAsState()
+            val d = produceState(first, tick) { if (tick != firstTick) value = WidgetData.load(context) }.value
+            val s = d.strings
+            val p = paintOf(d.style)
+            fun hm(m: Int) = Formats.hm(s.lang, m)
             if (LocalSize.current.width >= big.width) {
                 Frame(p.bg) { BigStatus(context, d, p, fontScale) }
                 return@provideContent
@@ -250,8 +263,12 @@ class StatusWidgetReceiver : GlanceAppWidgetReceiver() {
 
 
 object Widgets {
+    /** Goes up at every refresh, so a widget that is still alive reloads its data. */
+    internal val tick = MutableStateFlow(0)
+
     /** Called after every presence change and alarm. Cheap when no widget is placed. */
     suspend fun updateAll(context: Context) {
+        tick.update { it + 1 }
         runCatching {
             StatusWidget().updateAll(context)
         }

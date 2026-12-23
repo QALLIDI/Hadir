@@ -185,7 +185,7 @@ class SettingsViewModel @Inject constructor(
     fun setStyle(style: ma.qallidi.hadir.domain.model.AppStyle) = viewModelScope.launch {
         settings.setStyle(style)
         // The widget wears the same colours.
-        alerts.refresh(null)
+        ma.qallidi.hadir.widget.Widgets.updateAll(context)
     }
 
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { settings.setTheme(mode) }

@@ -77,7 +77,7 @@ Sub-screens have a "Back" link and no bottom bar: Badge & detection, Privacy & b
 | **Compare with HR** | Imported file, match score ring (%), differences per day (HR vs Hadir), export proof for that day. Match score in the language of the app. | History |
 | **Add a missed event** | Entry/Exit, time, reason chips (forgot to badge, reader not seen, phone off, other). Note: "Manual events are marked in exports and earn no points." | Tile, notification, History row |
 | **Alerts** (system notifications) | Each move says where its time comes from: "Entry detected (GPS only…)", then "Badge · you arrived · +20 XP — 08:47 is your real time". Lunch start/back, 10 min left, 8 h done. Quiet hours after 19:00. | System |
-| **Widgets** | One widget, in the app's colour theme: status, streak, live worked time, time left, break (if taken), done at. Roomy layout from about 296×158 dp, compact below. Ongoing notification with **Lunch** and **Fix** actions. | Home screen |
+| **Widgets** | One widget, in the app's colour theme: status, streak, live worked time, time left, break (if taken), done at. Roomy layout from about 296×158 dp, compact below. Background at 70 % opacity. Ongoing notification with **Lunch** and **Fix** actions. | Home screen |
 
 ### 2.3 Business rules (configurable defaults)
 
