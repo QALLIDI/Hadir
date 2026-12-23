@@ -370,7 +370,7 @@ private fun Hero(state: TodayUiState, fmt: (Instant) -> String, onResume: () -> 
                         HeroStat(t.remaining, Formats.hm(lang, s.remaining.toMinutes().toInt()), c.ink, Modifier.weight(1f))
                         if (inside) {
                             HeroStat(
-                                if (s.lunchIncludedInDoneAt) t.doneAtWithLunch else t.doneAt,
+                                t.doneAt,
                                 s.doneAt?.let(fmt) ?: if (s.remaining.isZero) t.done else "—",
                                 c.insideText, Modifier.weight(1f),
                             )
@@ -379,7 +379,7 @@ private fun Hero(state: TodayUiState, fmt: (Instant) -> String, onResume: () -> 
                         }
                         HeroStat(
                             t.lunch,
-                            t.lunchValue((s.lunch?.duration?.toMinutes() ?: 0).toInt(), state.rules.lunchLimit.toMinutes().toInt()),
+                            s.lunch?.let { t.lunchValue(it.duration.toMinutes().toInt(), state.rules.lunchLimit.toMinutes().toInt()) } ?: "—",
                             c.ink, Modifier.weight(1f),
                         )
                     }
@@ -462,13 +462,11 @@ private fun GoalsCard(day: DayGame, state: TodayUiState) {
             day.goals.forEach { (kind, st) ->
                 val title = when (kind) {
                     GoalKind.ON_TIME -> t.goalOnTime(Formats.time(state.onTimeBefore))
-                    GoalKind.LUNCH -> t.goalLunch(state.rules.lunchLimit.toMinutes().toInt())
                     GoalKind.EVERY_BADGE -> t.goalBadge
                 }
                 val sub = when (st) {
                     GoalState.MET -> t.goalMet(ma.qallidi.hadir.domain.game.GameEngine.XP_PER_GOAL)
                     GoalState.PENDING -> when (kind) {
-                        GoalKind.LUNCH -> state.summary.lunch?.let { t.lunchMin(it.duration.toMinutes().toInt()) } ?: t.goalPending
                         GoalKind.EVERY_BADGE -> t.badgesSoFar(state.events.count { it.realBadge }, state.events.size)
                         else -> t.goalPending
                     }

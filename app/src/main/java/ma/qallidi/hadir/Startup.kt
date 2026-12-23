@@ -6,6 +6,7 @@ import ma.qallidi.hadir.alerts.AlertCoordinator
 import ma.qallidi.hadir.alerts.Notifier
 import ma.qallidi.hadir.data.prefs.SettingsBackup
 import ma.qallidi.hadir.data.prefs.SettingsRepository
+import ma.qallidi.hadir.data.repository.PresenceRepository
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -14,6 +15,7 @@ import ma.qallidi.hadir.di.ApplicationScope
 import ma.qallidi.hadir.signals.geofence.GeofenceRegistrar
 import ma.qallidi.hadir.signals.wifi.WifiMonitor
 import ma.qallidi.hadir.signals.reader.ReaderScanner
+import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,6 +29,8 @@ class Startup @Inject constructor(
     private val wifi: WifiMonitor,
     private val reader: ReaderScanner,
     private val backup: SettingsBackup,
+    private val presence: PresenceRepository,
+    private val clock: Clock,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
     @OptIn(FlowPreview::class)
@@ -36,6 +40,7 @@ class Startup @Inject constructor(
         scope.launch {
             registrar.register(settings.current().workplace)
             settings.current().let { if (it.readerEnabled) reader.startBackground(it.readers) }
+            runCatching { presence.cleanDay(presence.dayOf(clock.instant())) }
             alerts.refresh(null)
         }
         // Keep Downloads/Hadir/hadir-settings.json up to date, so a reinstall can restore everything.

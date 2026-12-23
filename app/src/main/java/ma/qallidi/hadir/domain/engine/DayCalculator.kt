@@ -52,9 +52,9 @@ object DayCalculator {
             !t.isBefore(rules.lunchWindowStart) && !t.isAfter(rules.lunchWindowEnd) &&
                 (o.open || o.duration >= rules.minLunch)
         }
-        val lunchStillToCome = rules.expectLunch && lunch == null && now.atZone(zone).toLocalTime().isBefore(rules.lunchWindowEnd)
+        // No break is owed, so none is added in advance; one that is taken pushes the finish back by itself.
         val doneAt = if (isInside && !remaining.isZero) {
-            now.plus(remaining).plus(if (lunchStillToCome) rules.lunchLimit else Duration.ZERO)
+            now.plus(remaining)
         } else {
             null
         }
@@ -67,7 +67,6 @@ object DayCalculator {
             currentSince = sorted.lastOrNull()?.at,
             remaining = remaining,
             doneAt = doneAt,
-            lunchIncludedInDoneAt = doneAt != null && lunchStillToCome,
             finished = finished,
         )
     }

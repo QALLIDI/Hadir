@@ -27,6 +27,7 @@ sealed interface FusionChange {
  * - A badge attaches to the last event that was only detected (no badge yet) if it comes within
  *   [WorkRules.badgeConfirmWindow];
  *   otherwise it means IN when outside and OUT when inside.
+ * - A detection that arrives late, older than the last event, never adds a move.
  * - An exit followed by an entry within [WorkRules.flapThreshold] (no badge, not manual) is GPS drift:
  *   the exit is cancelled.
  */
@@ -40,8 +41,18 @@ object FusionEngine {
         val withinMerge = last != null && !signal.at.isBefore(last.at) &&
             Duration.between(last.at, signal.at) <= rules.mergeWindow
 
+        // Signals can arrive late (GPS above all): stamped before the last event although we hear of them after it.
+        val late = last != null && signal.at.isBefore(last.at)
+        val lateBy = if (late) Duration.between(signal.at, last!!.at) else Duration.ZERO
+        val previous = events.getOrNull(events.size - 2)
+
         val confirmsDetected = isBadge && last != null && !last.realBadge && !last.manual &&
-            !signal.at.isBefore(last.at) && Duration.between(last.at, signal.at) <= rules.badgeConfirmWindow
+            if (late) {
+                // The badge a few moments before GPS noticed the same move.
+                lateBy <= rules.mergeWindow && (previous == null || previous.at.isBefore(signal.at))
+            } else {
+                Duration.between(last.at, signal.at) <= rules.badgeConfirmWindow
+            }
         if (confirmsDetected) {
             val detected = last!!
             val after = detected.copy(at = signal.at, badgeAt = signal.at, sources = detected.sources + signal.source)
@@ -52,6 +63,15 @@ object FusionEngine {
             SignalKind.ENTER -> Direction.IN
             SignalKind.EXIT -> Direction.OUT
             SignalKind.BADGE -> if (isInside(events)) Direction.OUT else Direction.IN
+        }
+
+        // A late detection never makes a new move: slipped in before the last event, it would always leave two
+        // entries (or two exits) in a row. It only backs up that event when it is the same move.
+        if (late && !isBadge) {
+            if (last!!.direction == direction && !last.manual && lateBy <= rules.mergeWindow) {
+                return FusionChange.Merged(last, last.copy(sources = last.sources + signal.source))
+            }
+            return FusionChange.Ignored("late ${signal.source.name} signal, older than the last move")
         }
 
         if (withinMerge && last!!.direction == direction) {
@@ -92,6 +112,19 @@ object FusionEngine {
                 sources = setOf(signal.source),
             ),
         )
+    }
+
+    /**
+     * Events that repeat the direction of the one before them and were only detected (no badge, nothing by
+     * hand): leftovers of late GPS signals. Dropping them never changes the hours, only the list.
+     */
+    fun redundant(events: List<PresenceEvent>): List<PresenceEvent> {
+        val dropped = mutableListOf<PresenceEvent>()
+        var kept: PresenceEvent? = null
+        for (e in events) {
+            if (kept?.direction == e.direction && !e.acknowledged) dropped += e else kept = e
+        }
+        return dropped
     }
 
     /** The missed-badge alert is due for [event] at [now] (DAT §4.1 step 4). */

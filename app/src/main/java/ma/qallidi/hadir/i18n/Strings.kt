@@ -58,7 +58,6 @@ interface Strings {
     fun ofTarget(hm: String): String
     val remaining: String
     val doneAt: String
-    val doneAtWithLunch: String
     val lunch: String
     fun lunchValue(n: Int, limit: Int): String
     val outsideLabel: String
@@ -78,7 +77,6 @@ interface Strings {
     val goalsTitle: String
     fun goalsCount(met: Int, total: Int): String
     fun goalOnTime(time: String): String
-    fun goalLunch(limit: Int): String
     val goalBadge: String
     fun goalMet(xp: Int): String
     val goalPending: String
@@ -129,7 +127,6 @@ interface Strings {
     fun xpToNext(n: Int, level: Int): String
     val streaksTitle: String
     val streakOnTime: String
-    val streakLunch: String
     val streakBadge: String
     val trophiesTitle: String
     fun trophiesCount(unlocked: Int, total: Int): String
@@ -443,7 +440,6 @@ interface Strings {
     fun timeLeft(hm: String): String
     fun until(t: String): String
     val timeLeftTitle: String
-    val noLunchYet: String
     val vsTargets: String
     val streakWidget: String
     val tileAdd: String

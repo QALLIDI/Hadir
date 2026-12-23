@@ -64,6 +64,7 @@ class PresenceRepository @Inject constructor(
             ),
         )
         val day = dayOf(signal.at).toString()
+        dropRedundant(day, now)
         val rows = events.getDay(day)
         val current = rows.map { it.toDomain() }
         val change = FusionEngine.apply(current, signal, rules)
@@ -84,6 +85,27 @@ class PresenceRepository @Inject constructor(
             is FusionChange.Ignored -> Unit
         }
         change
+    }
+
+    /** Cleans the phantom moves an older version may have stored today. */
+    suspend fun cleanDay(day: LocalDate) = db.withTransaction { dropRedundant(day.toString(), clock.millis()) }
+
+    /** The raw signals behind a dropped event are kept, and the removal is written to the audit trail. */
+    private suspend fun dropRedundant(day: String, now: Long) {
+        val rows = events.getDay(day)
+        val ids = FusionEngine.redundant(rows.map { it.toDomain() }).map { it.id }.toSet()
+        rows.filter { it.id in ids }.forEach { row ->
+            events.delete(row)
+            events.insertRevision(
+                PresenceEventRevisionEntity(
+                    eventId = row.id,
+                    oldJson = "{\"direction\":\"${row.direction}\",\"atUtc\":${row.atUtc},\"sources\":\"${row.sources}\"}",
+                    newJson = "{\"deleted\":true}",
+                    changedAt = now,
+                    reason = "Late detection repeating the previous move",
+                ),
+            )
+        }
     }
 
     /** Keeps a signal as evidence only, without changing presence (e.g. office Wi-Fi lost, which is too noisy to mean an exit). */

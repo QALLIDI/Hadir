@@ -91,7 +91,7 @@ data class AppSettings(
     /** v2: points, streaks, goals and trophies. Off hides every game element; nothing is lost. */
     val gameEnabled: Boolean = true,
     /** v2: how many daily goals are shown (1–3). */
-    val dailyGoals: Int = 3,
+    val dailyGoals: Int = 2,
     /** v2: "Arrive on time" means a badged first entry before this time (minutes after midnight). */
     val onTimeBeforeMinutes: Int = 9 * 60,
     val celebrations: Celebrations = Celebrations.VIBRATE,
@@ -305,7 +305,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setGame(enabled: Boolean? = null, dailyGoals: Int? = null, onTimeBeforeMinutes: Int? = null, celebrations: Celebrations? = null) {
         context.settingsStore.edit {
             enabled?.let { v -> it[K.gameOn] = v }
-            dailyGoals?.let { v -> it[K.dailyGoals] = v.coerceIn(1, 3) }
+            dailyGoals?.let { v -> it[K.dailyGoals] = v.coerceIn(1, 2) }
             onTimeBeforeMinutes?.let { v -> it[K.onTime] = v.coerceIn(6 * 60, 12 * 60) }
             celebrations?.let { v -> it[K.celebrations] = v.name }
         }
@@ -421,7 +421,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             theme = ThemeMode.entries.firstOrNull { it.name == this[K.theme] } ?: ThemeMode.SYSTEM,
             language = AppLanguage.entries.firstOrNull { it.name == this[K.language] } ?: AppLanguage.SYSTEM,
             gameEnabled = this[K.gameOn] ?: true,
-            dailyGoals = this[K.dailyGoals] ?: 3,
+            dailyGoals = (this[K.dailyGoals] ?: 2).coerceIn(1, 2),
             onTimeBeforeMinutes = this[K.onTime] ?: (9 * 60),
             celebrations = Celebrations.entries.firstOrNull { it.name == this[K.celebrations] } ?: Celebrations.VIBRATE,
             weatherSky = this[K.weatherSky] ?: true,

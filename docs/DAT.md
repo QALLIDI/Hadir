@@ -69,7 +69,7 @@ Sub-screens have a "Back" link and no bottom bar: Badge & detection, Privacy & b
 | **Today · Finish the day** | Confirmation dialog ("You worked 6h12 of 8h00… 1h48 stays missing… badging in again restarts the day"). After confirming, a "Day ended early" card (hours, missing time, **Resume the day**). | Today |
 | **Calendar** | Month header with Hijri months (e.g. "Jumada II – Rajab 1448") and previous/next buttons. Grid starts Monday. Day dots: gold = on target, coral = short or ended early; a ring marks today; weekends are dimmed. Legend. Three stat tiles: days on target, short days, XP this month. "Coming up": holidays and Ramadan. Day types are edited as in v1. | Tab 2 |
 | **History** | Week/Month switch. Summary: worked / target, days on target, points. Day rows: day, badge range, total, and a chip ("+40 XP", "Ended early · +20 XP", "In progress"). Tapping a row opens Add a missed event. Stacked buttons: Export evidence (PDF), Compare with the HR file. Untracked days are not shown. | Tab 3 |
-| **Progress** (new) | Level card (level, rank name, XP bar, "260 XP to level 8"). Three streak tiles (on time, lunch kept, every badge). Six trophies, with locked ones dimmed. Fair-play line: "Overtime earns no points. Finishing on target does." | Tab 4, avatar, streak card |
+| **Progress** (new) | Level card (level, rank name, XP bar, "260 XP to level 8"). Two streak tiles (on time, every badge). Five trophies, with locked ones dimmed. Fair-play line: "Overtime earns no points. Finishing on target does." | Tab 4, avatar, streak card |
 | **Settings** | Profile card (photo, name, level · XP). **Work:** daily target, lunch limit, workplace, Badge & detection. **Game:** points & streaks on/off, number of daily goals, celebrations (vibration only / off). **Appearance:** theme, language (EN / FR / ع), Privacy & backup. | Tab 5 |
 | **Badge & detection** | Reader card: name and dBm, the rule "The reader badge is the real time; GPS and Wi-Fi only detect…", and today's "every badge" goal. Three exact positions (reader, desk, door after the reader). Signal chips (reader, STid screen, Wi-Fi, GPS backup). Recent detections: a scroll box with 4 rows visible; "Badge · real time" rows are coloured, "Detected · GPS" rows are grey and dashed. | Settings |
 | **Privacy & backup** | "Stored on this phone only". What is kept, plus "never kept: the card number STid shows". Copy to Downloads › Hadir and Google backup (toggles), last copy, Save a copy now, Restore from a file. | Settings |
@@ -84,12 +84,13 @@ Sub-screens have a "Back" link and no bottom bar: Badge & detection, Privacy & b
 | Rule | Default |
 |---|---|
 | Daily target | 8h00 (Mon–Fri); Ramadan 6h00, no lunch expected |
-| Lunch limit | **30 min**, usually taken **12:00–12:30** (confirmed 19 Dec). Default in settings; `WorkRules` keeps 60 only as the test default |
+| Lunch limit | **30 min** when a break is taken, usually **12:00–12:30**. The break is **optional** (23 Dec): no goal, XP, streak or trophy, and "done at" never adds one in advance. Default in settings; `WorkRules` keeps 60 only as the test default |
 | Lunch detection | First OUT→IN interval ≥ 15 min starting between 11:30 and 15:00 (kept wide so an early or late lunch is still recognised; the usual slot is 12:00–12:30) |
 | Lunch warning | 10 min before the limit, then when exceeded |
 | **Badge = real time (v2)** | A badge at the reader (or the STid success screen) gives the **official time** of an entry or exit. GPS, Wi-Fi and the position check only **detect** that a move happened. When a badge arrives within **20 min** (`badgeConfirmWindow`) after a move that was only detected, it confirms that move, and the event **takes the badge time**. A detected-only event counts as an estimate until a badge confirms it, and stays visibly "Detected · not a badge". |
 | Merge window | 5 min: signals in the same direction merge into one event |
 | GPS flap | An exit followed by an entry within 3 min, with no badge and nothing manual, is cancelled |
+| Late signal | A GPS/Wi-Fi signal older than the last move never adds or cancels one; within 5 min and the same direction, it only adds its source |
 | Missed-badge alert | 2 min after a detected-only move (1–10 min) |
 | **Finish the day (v2)** | When outside, with events today and the target not reached, the user can end the day. The timer stops and time after the last exit is no longer "outside". The day shows "Day ended early" with the missing time. **Resume the day** undoes it, and any new entry (badge or manual) reopens the day automatically. |
 | Day finished (automatic) | Outside after reaching the target: the day is over, no timer |
@@ -107,10 +108,9 @@ All values are computed from presence events and day plans by a pure `GameEngine
 | Goal | Met when | XP |
 |---|---|---|
 | Arrive on time | First IN is badged (not manual) before **09:00** (setting) | +20 |
-| Lunch kept | Lunch ≤ lunch limit, or no lunch on a Ramadan day | +20 |
 | Every badge | Every IN/OUT of the day has a badge (`badgeAt != null`) and none is manual; judged when the day is finished or ended | +20 |
 
-- A day is worth at most **60 XP**. There is **no XP** for hours beyond the target, for manual events, or for a day where every event is manual.
+- A day is worth at most **40 XP**. There is **no XP** for hours beyond the target, for manual events, or for a day where every event is manual.
 - **Ended early** still keeps the goals it met.
 - The History mock-ups show sample values. These rules are the reference.
 
@@ -122,7 +122,7 @@ All values are computed from presence events and day plans by a pure `GameEngine
 
 Rank names follow the level (e.g. 7 = "Punctual pro" / « Pro de la ponctualité » / «منضبط بامتياز»); the full list lives in the strings.
 
-**Streaks:** consecutive **work days** meeting a goal: on time, lunch kept, every badge. Neutral days don't break a streak. Today counts once its goal is met.
+**Streaks:** consecutive **work days** meeting a goal: on time, every badge. Neutral days don't break a streak. Today counts once its goal is met.
 
 **Trophies** (unlocked once, kept):
 
@@ -130,7 +130,6 @@ Rank names follow the level (e.g. 7 = "Punctual pro" / « Pro de la ponctualité
 |---|---|
 | Early bird | 10 on-time arrivals |
 | Full week | 5 work days on target in one week |
-| Lunch master | 20 lunches kept |
 | Every badge | 10 days in a row with every badge |
 | Balanced month | Month balance within ±0:15 |
 | Ramadan ready | Complete the first Ramadan week on target |
@@ -206,6 +205,7 @@ flowchart LR
    - **Same direction within 5 min:** merge. If this is the first badge on the event, the event takes the badge time.
    - **Badge with no event to confirm:** it switches inside ↔ outside (IN when outside, OUT when inside).
    - **GPS flap** (OUT then IN within 3 min, no badge, not manual): the OUT is cancelled.
+   - **Late signal** (detected, stamped before the last event): no new move. Phantom repeats already stored today are removed (`FusionEngine.redundant`) with an audit revision; raw signals are kept.
    - Merges and badge-time moves are saved to the row (`at_utc`, `badge_at_utc`, `sources`).
 3. `PositionChecker`, about 45 s after a badge, takes one fix and compares it to the desk and door. It confirms the event, corrects its direction, or deletes it as a walk-past, always with a revision row. It never overrules an event backed by GPS or Wi-Fi.
 4. `AlertPlanner` reschedules the lunch warning and lunch-exceeded alerts, the target reached, and the missed badge.
@@ -235,7 +235,7 @@ Room (v2 schema): `raw_signal`, `presence_event` (id, day, direction, at_utc, ba
 |---|---|---|
 | `ended_days` | string set (ISO dates, last 120) | Finish the day (v2) |
 | `game_enabled` | bool, default true | Points & streaks (v2) |
-| `daily_goals` | int 1–3, default 3 | Number of goals shown (v2) |
+| `daily_goals` | int 1–2, default 2 | Number of goals shown (v2) |
 | `on_time_before` | int minutes, default 540 (09:00) | "Arrive on time" goal (v2) |
 | `celebrations` | `VIBRATE` / `OFF` | (v2) |
 | `language` | `SYSTEM` / `EN` / `FR` / `AR` | Mirror of the per-app locale, kept for backup/restore (v2) |

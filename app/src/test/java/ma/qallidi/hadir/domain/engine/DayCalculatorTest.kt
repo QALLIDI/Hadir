@@ -86,18 +86,16 @@ class DayCalculatorTest {
         assertEquals(Duration.ofHours(8), Duration.ofMinutes(s.inside.toMinutes()).plus(s.remaining))
     }
 
-    @Test fun `day done at includes the lunch still to come`() {
+    @Test fun `day done at does not assume a break`() {
         val s = DayCalculator.summarize(typicalDay.take(1), at("10:10"), zone)
-        // 1h25 done, 6h35 remaining, + 60 min lunch = 17:45
-        assertEquals(at("17:45"), s.doneAt)
-        assertTrue(s.lunchIncludedInDoneAt)
+        // 1h25 done, 6h35 remaining = 16:45
+        assertEquals(at("16:45"), s.doneAt)
     }
 
-    @Test fun `day done at after lunch has no extra time`() {
+    @Test fun `a break that was taken pushes the finish back`() {
         val s = DayCalculator.summarize(typicalDay.take(3), at("14:00"), zone)
         // 3h51 + 0h32 = 4h23 done, 3h37 remaining
         assertEquals(at("17:37"), s.doneAt)
-        assertFalse(s.lunchIncludedInDoneAt)
     }
 
     @Test fun `remaining never goes negative`() {

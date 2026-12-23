@@ -43,16 +43,15 @@ class GameEngineTest {
         lunchLimitMinutes = 30,
     )
 
-    @Test fun `a perfect day earns 60 XP`() {
+    @Test fun `a perfect day earns 40 XP`() {
         val g = GameEngine.day(day(monday), rules, isToday = false)
-        assertEquals(60, g.xp)
+        assertEquals(40, g.xp)
         assertTrue(g.goals.values.all { it == GoalState.MET })
     }
 
-    @Test fun `late arrival and long lunch earn only the badge goal`() {
+    @Test fun `a late arrival earns only the badge goal, whatever the break`() {
         val g = GameEngine.day(day(monday, firstIn = "09:12", lunch = 45), rules, isToday = false)
         assertEquals(GoalState.MISSED, g.goals[GoalKind.ON_TIME])
-        assertEquals(GoalState.MISSED, g.goals[GoalKind.LUNCH])
         assertEquals(20, g.xp)
     }
 
@@ -76,7 +75,6 @@ class GameEngineTest {
     @Test fun `today in progress keeps goals pending`() {
         val g = GameEngine.day(day(monday, lunch = null, finished = false), rules, isToday = true)
         assertEquals(GoalState.MET, g.goals[GoalKind.ON_TIME])
-        assertEquals(GoalState.PENDING, g.goals[GoalKind.LUNCH])
         assertEquals(GoalState.PENDING, g.goals[GoalKind.EVERY_BADGE])
         assertEquals(20, g.xp)
     }
@@ -104,6 +102,15 @@ class GameEngineTest {
         assertEquals(9, GameEngine.levelFor(1850).number)
     }
 
+    @Test fun `the break never changes the points`() {
+        val xp = listOf(null, 10, 30, 90).map { GameEngine.day(day(monday, lunch = it), rules, false).xp }
+        assertEquals(listOf(40, 40, 40, 40), xp)
+    }
+
+    @Test fun `an old setting of three goals still means every goal`() {
+        assertEquals(2, GameEngine.day(day(monday), GameRules(goals = 3), false).goals.size)
+    }
+
     @Test fun `fewer goals count fewer points`() {
         assertEquals(20, GameEngine.day(day(monday), GameRules(goals = 1), false).xp)
     }
@@ -113,6 +120,6 @@ class GameEngineTest {
         val s = GameEngine.compute(days, rules, days.last().date)
         val early = s.trophies.first { it.kind == TrophyKind.EARLY_BIRD }
         assertTrue(early.unlocked)
-        assertFalse(s.trophies.first { it.kind == TrophyKind.LUNCH_MASTER }.unlocked)
+        assertFalse(s.trophies.first { it.kind == TrophyKind.BALANCED_MONTH }.unlocked)
     }
 }

@@ -113,6 +113,49 @@ class FusionEngineTest {
         assertEquals(Direction.IN, events.last().direction)
     }
 
+    @Test fun `a GPS entry delivered late, stamped just before the badge exit, adds nothing`() {
+        // 23/12: in 07:47, badge out 08:44, then GPS delivers an "enter" stamped seconds before that badge.
+        val e = replay(gpsIn("07:46"), badge("07:47"), badge("08:44:30"), gpsIn("08:44:10"), badge("08:48"))
+        assertEquals(listOf(Direction.IN, Direction.OUT, Direction.IN), e.map { it.direction })
+        assertEquals(listOf(at("07:47"), at("08:44:30"), at("08:48")), e.map { it.at })
+    }
+
+    @Test fun `a late GPS exit backs up the badge exit without moving it`() {
+        val e = replay(badge("07:47"), badge("12:30"), gpsOut("12:29"))
+        assertEquals(2, e.size)
+        assertEquals(at("12:30"), e[1].at)
+        assertTrue(SignalSource.GEOFENCE in e[1].sources)
+    }
+
+    @Test fun `a late GPS entry does not cancel a detected exit`() {
+        val e = replay(badge("08:00"), gpsOut("10:15"), gpsIn("10:14"))
+        assertEquals(listOf(Direction.IN, Direction.OUT), e.map { it.direction })
+    }
+
+    @Test fun `a badge handled just after GPS but stamped before it is the same move`() {
+        val e = replay(gpsIn("08:46:10"), badge("08:46:05"), gpsOut("12:30:20"), badge("12:30:00"))
+        assertEquals(listOf(Direction.IN, Direction.OUT), e.map { it.direction })
+        assertEquals(listOf(at("08:46:05"), at("12:30:00")), e.map { it.at })
+    }
+
+    @Test fun `phantom moves already stored are found, real ones are kept`() {
+        fun ev(id: Long, d: Direction, t: String, vararg s: SignalSource) = PresenceEvent(id = id, direction = d, at = at(t), sources = s.toSet())
+        val day = listOf(
+            ev(1, Direction.IN, "07:47", SignalSource.GEOFENCE, SignalSource.STID),
+            ev(2, Direction.IN, "08:44", SignalSource.GEOFENCE),
+            ev(3, Direction.OUT, "08:44:30", SignalSource.STID),
+            ev(4, Direction.IN, "08:48", SignalSource.STID),
+        )
+        assertEquals(listOf(2L), FusionEngine.redundant(day).map { it.id })
+        val now = at("10:00")
+        assertEquals(
+            DayCalculator.summarize(day, now, zone).inside,
+            DayCalculator.summarize(day.filter { it.id != 2L }, now, zone).inside,
+        )
+        // Two badges in a row are never dropped: that is evidence, not noise.
+        assertTrue(FusionEngine.redundant(listOf(ev(1, Direction.IN, "08:00", SignalSource.STID), ev(2, Direction.IN, "09:00", SignalSource.STID))).isEmpty())
+    }
+
     @Test fun `exit before any entry is ignored`() {
         assertTrue(replay(gpsOut("08:00")).isEmpty())
     }

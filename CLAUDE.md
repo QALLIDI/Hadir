@@ -66,7 +66,7 @@ The APK for the phone comes from GitHub Actions: Actions tab → latest run → 
 - STid package: `com.stid.stidmobileid` (confirmed). STid gives no badge notification; success screen reads "Successful identification : ATTIJARIWAFAv1".
 - Office reader: `ARCblue`, about −62 dBm at the door; reader, desk and door positions are saved in the app.
 - Office location / Wi-Fi: set in the app, never hard-coded.
-- Lunch limit: **30 min**, usually 12:00–12:30 (confirmed).
+- Lunch limit: **30 min** when I take a break, usually 12:00–12:30. **A break is optional** (23/12): no lunch goal, XP, streak or trophy, and "done at" never adds one in advance.
 - HR report sample: **TODO** (PDF import).
 - Arabic strings: **native review before release.**
 
@@ -80,3 +80,4 @@ The APK for the phone comes from GitHub Actions: Actions tab → latest run → 
 - A move is a REAL badge only when STid saw it: `SignalSource.STID in sources` (`PresenceEvent.realBadge`). GPS, Wi-Fi and a manual "I badged" never make a real badge. The "Badge · heure réelle" label, the all-badged / on-time goals and `firstInBadged` all use `realBadge`.
 - `badgeAt` is set only by STid (the reader over BLE, or its success screen). `confirmBadge` ("I badged" on the alert) must NOT set `badgeAt`; it only adds MANUAL, which marks the event `acknowledged` (silences the missed-badge alert) without faking a badge.
 - `acknowledged` = realBadge OR manual OR MANUAL in sources. Use it (not `badgeAt`) for: suppressing the missed-badge alert, the flap/lingering rules. After a confirmed/acknowledged exit, a GPS/Wi-Fi re-entry within `lingerWindow` (10 min) is drift and is ignored.
+- Late signals: GPS can deliver a transition after a newer event. A detection older than the last event never adds or cancels a move (it may add its source to the same move). `FusionEngine.redundant` finds phantom repeats already stored; they are removed with an audit revision, raw signals kept.

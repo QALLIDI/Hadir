@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A self-ticking timer for the home-screen widgets: the system updates it every second
-     with no background work, so the number stays live even when Hadir is asleep. Embedded
-     in the Glance widgets via AndroidRemoteViews; colour and size are set from code. -->
+<!-- Widget: small countdown to the end of the day, right-aligned under the finish time.
+     The system updates a Chronometer every second with no background work. Fixed size on purpose:
+     some launchers don't grow an embedded view to fit its text, which cuts the number. -->
 <Chronometer xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/chrono"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
+    android:layout_width="64sp"
+    android:layout_height="18sp"
+    android:gravity="end|center_vertical"
     android:includeFontPadding="false"
-    android:textColor="#FBF6EE"
-    android:textSize="30sp"
+    android:maxLines="1"
+    android:textColor="#A9A3AE"
+    android:textSize="12sp"
     android:textStyle="bold" />

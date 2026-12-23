@@ -102,7 +102,6 @@ private fun ProgressScreen(state: ProgressUiState) {
         SectionLabel(t.streaksTitle)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StreakTile(g.streaks.onTime, t.streakOnTime, c.gold, Modifier.weight(1f))
-            StreakTile(g.streaks.lunch, t.streakLunch, c.outsideText, Modifier.weight(1f))
             StreakTile(g.streaks.everyBadge, t.streakBadge, c.insideText, Modifier.weight(1f))
         }
 

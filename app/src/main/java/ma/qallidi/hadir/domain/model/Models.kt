@@ -44,7 +44,7 @@ data class WorkRules(
     /** A badge this soon after an entry or exit that was only detected (GPS, Wi-Fi) is that same move. */
     val badgeConfirmWindow: Duration = Duration.ofMinutes(20),
     val missedBadgeDelay: Duration = Duration.ofMinutes(2),
-    /** False on Ramadan days: no lunch alerts and no lunch added to "day done at". */
+    /** False on Ramadan days: no lunch alerts. */
     val expectLunch: Boolean = true,
     /** Days the user ended early with "Finish the day" (before reaching the target). */
     val endedDays: Set<LocalDate> = emptySet(),
@@ -70,7 +70,6 @@ data class DaySummary(
     val currentSince: Instant?,
     val remaining: Duration,
     val doneAt: Instant?,
-    val lunchIncludedInDoneAt: Boolean,
     /** Left after reaching the target, or ended early with "Finish the day": no timer runs and outside time stops counting. */
     val finished: Boolean = false,
 )

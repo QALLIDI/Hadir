@@ -15,17 +15,17 @@ import java.time.temporal.IsoFields
 /** What happens when a goal or trophy is reached. */
 enum class Celebrations { VIBRATE, OFF }
 
-enum class GoalKind { ON_TIME, LUNCH, EVERY_BADGE }
+enum class GoalKind { ON_TIME, EVERY_BADGE }
 
 enum class GoalState { MET, PENDING, MISSED }
 
-enum class TrophyKind { EARLY_BIRD, FULL_WEEK, LUNCH_MASTER, EVERY_BADGE, BALANCED_MONTH, RAMADAN_READY }
+enum class TrophyKind { EARLY_BIRD, FULL_WEEK, EVERY_BADGE, BALANCED_MONTH, RAMADAN_READY }
 
 data class GameRules(
     /** "Arrive on time" = badged first entry strictly before this time. */
     val onTimeBefore: LocalTime = LocalTime.of(9, 0),
-    /** Number of goals that count (1–3), in [GoalKind] order. */
-    val goals: Int = 3,
+    /** Number of goals that count (1–2), in [GoalKind] order. */
+    val goals: Int = 2,
 )
 
 data class DayGame(
@@ -41,7 +41,7 @@ data class Level(val number: Int, val startXp: Int, val nextXp: Int) {
     val toNext: Int get() = nextXp - startXp
 }
 
-data class Streaks(val onTime: Int, val lunch: Int, val everyBadge: Int)
+data class Streaks(val onTime: Int, val everyBadge: Int)
 
 data class Trophy(val kind: TrophyKind, val unlocked: Boolean, val progress: Int, val goal: Int)
 
@@ -57,7 +57,7 @@ data class GameState(
         days.values.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }.sumOf { it.xp }
 
     companion object {
-        val EMPTY = GameState(emptyMap(), 0, GameEngine.levelFor(0), Streaks(0, 0, 0), emptyList(), null)
+        val EMPTY = GameState(emptyMap(), 0, GameEngine.levelFor(0), Streaks(0, 0), emptyList(), null)
     }
 }
 
@@ -88,20 +88,13 @@ object GameEngine {
             open && r.firstIn == null -> GoalState.PENDING
             else -> GoalState.MISSED
         }
-        all[GoalKind.LUNCH] = when {
-            r.plan.ramadan -> GoalState.MET
-            r.lunchMinutes != null && r.lunchIn != null -> if (r.lunchMinutes <= r.lunchLimitMinutes) GoalState.MET else GoalState.MISSED
-            r.lunchMinutes != null -> if (r.lunchMinutes > r.lunchLimitMinutes) GoalState.MISSED else if (open) GoalState.PENDING else GoalState.MET
-            open -> GoalState.PENDING
-            else -> GoalState.MET // a finished day without a lunch break never went over
-        }
         all[GoalKind.EVERY_BADGE] = when {
             open && r.allBadged -> GoalState.PENDING
             r.finished && r.allBadged -> GoalState.MET
             open -> GoalState.PENDING // a detected move can still be confirmed by a badge
             else -> GoalState.MISSED
         }
-        val goals = all.entries.take(rules.goals.coerceIn(1, 3)).associate { it.key to it.value }
+        val goals = all.entries.take(rules.goals.coerceIn(1, 2)).associate { it.key to it.value }
         val manualOnly = r.manualEvents >= r.events
         val xp = if (manualOnly) 0 else goals.values.count { it == GoalState.MET } * XP_PER_GOAL
         return DayGame(r.date, goals, xp, onTarget, r.endedEarly)
@@ -155,7 +148,6 @@ object GameEngine {
         val trophies = listOf(
             trophy(TrophyKind.EARLY_BIRD, count(GoalKind.ON_TIME), 10),
             trophy(TrophyKind.FULL_WEEK, onTargetByWeek, 5),
-            trophy(TrophyKind.LUNCH_MASTER, count(GoalKind.LUNCH), 20),
             trophy(TrophyKind.EVERY_BADGE, bestRun(GoalKind.EVERY_BADGE), 10),
             Trophy(TrophyKind.BALANCED_MONTH, balancedMonth, if (balancedMonth) 1 else 0, 1),
             trophy(TrophyKind.RAMADAN_READY, ramadanOnTarget, 5),
@@ -165,7 +157,7 @@ object GameEngine {
             days = games,
             totalXp = total,
             level = levelFor(total),
-            streaks = Streaks(streak(GoalKind.ON_TIME), streak(GoalKind.LUNCH), streak(GoalKind.EVERY_BADGE)),
+            streaks = Streaks(streak(GoalKind.ON_TIME), streak(GoalKind.EVERY_BADGE)),
             trophies = trophies,
             today = games[today],
         )

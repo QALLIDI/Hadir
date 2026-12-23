@@ -17,10 +17,10 @@ import androidx.glance.appwidget.updateAll
 import androidx.glance.appwidget.AndroidRemoteViews
 import android.widget.RemoteViews
 import android.os.SystemClock
-import android.util.TypedValue
 import ma.qallidi.hadir.R
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -51,16 +51,16 @@ private fun t(x: java.time.LocalTime?) = x?.let { Formats.time(it) } ?: "—"
  * Chronometer every second on its own, so the number keeps moving with no background work and
  * even while the app is asleep — which is exactly what the 30-minute widget refresh cannot do.
  * [baseRealtime] is an elapsed-realtime anchor; counting up it is (now - worked), counting down
- * it is (now + remaining). Colour and size are applied here so one layout serves every widget.
+ * it is (now + remaining). Size comes from [layout] and is fixed there: some launchers (Honor) don't
+ * grow an embedded view to fit its text, which cut the big number in half.
  */
 @Composable
-private fun LiveTimer(context: Context, baseRealtime: Long, countDown: Boolean, colorArgb: Int, sizeSp: Float) {
+private fun LiveTimer(context: Context, layout: Int, baseRealtime: Long, countDown: Boolean, colorArgb: Int) {
     AndroidRemoteViews(
-        RemoteViews(context.packageName, R.layout.widget_chrono).apply {
+        RemoteViews(context.packageName, layout).apply {
             setChronometerCountDown(R.id.chrono, countDown)
             setChronometer(R.id.chrono, baseRealtime, null, true)
             setTextColor(R.id.chrono, colorArgb)
-            setTextViewTextSize(R.id.chrono, TypedValue.COMPLEX_UNIT_SP, sizeSp)
         },
     )
 }
@@ -83,6 +83,8 @@ class StatusWidget : GlanceAppWidget() {
         val d = WidgetData.load(context)
         val s = d.strings
         fun hm(m: Int) = Formats.hm(s.lang, m)
+        // Room for the 36 sp number at the phone's own text size (48 sp, as in widget_chrono_hero.xml).
+        val heroHeight = (48 * context.resources.configuration.fontScale).dp
         provideContent {
             Frame {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth()) {
@@ -103,22 +105,22 @@ class StatusWidget : GlanceAppWidget() {
                 Spacer(GlanceModifier.height(10.dp))
                 // Hero: the live worked timer, with the target quietly beside it. No progress bar —
                 // it only moved every 30 min and looked frozen; the live number carries the progress.
-                Row(verticalAlignment = Alignment.Bottom) {
+                Row(verticalAlignment = Alignment.Bottom, modifier = GlanceModifier.fillMaxWidth().height(heroHeight)) {
                     if (d.inside && !d.finished) {
-                        LiveTimer(context, SystemClock.elapsedRealtime() - d.workedMillis, countDown = false, colorArgb = 0xFFFBF6EE.toInt(), sizeSp = 36f)
+                        Box(modifier = GlanceModifier.height(heroHeight), contentAlignment = Alignment.BottomStart) {
+                            LiveTimer(context, R.layout.widget_chrono_hero, SystemClock.elapsedRealtime() - d.workedMillis, countDown = false, colorArgb = 0xFFFBF6EE.toInt())
+                        }
                     } else {
                         Text(hm(d.insideMinutes), style = TextStyle(color = Ink, fontSize = 36.sp, fontWeight = FontWeight.Bold))
                     }
-                    if (d.targetMinutes > 0) Text("  " + s.ofTarget(hm(d.targetMinutes)), style = TextStyle(color = Muted, fontSize = 14.sp))
+                    if (d.targetMinutes > 0) Text("  " + s.ofTarget(hm(d.targetMinutes)), style = TextStyle(color = Muted, fontSize = 14.sp), modifier = GlanceModifier.padding(bottom = 6.dp))
                 }
-                Spacer(GlanceModifier.height(14.dp))
+                Spacer(GlanceModifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth()) {
                     Column(modifier = GlanceModifier.defaultWeight()) {
                         if (d.lunchMinutes != null) {
                             Text(s.lunch, style = TextStyle(color = Muted, fontSize = 11.sp))
                             Text(s.lunchValue(d.lunchMinutes, d.lunchLimit), style = TextStyle(color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-                        } else {
-                            Text(s.noLunchYet, style = TextStyle(color = Muted, fontSize = 12.sp))
                         }
                     }
                     if (d.targetMinutes > 0 && !d.finished && d.remainingMinutes > 0 && d.doneAt != null) {
@@ -128,7 +130,7 @@ class StatusWidget : GlanceAppWidget() {
                             // The old "Temps restant" widget, folded in: a live countdown to the same finish.
                             val untilDone = d.doneAtEpochMillis?.minus(System.currentTimeMillis()) ?: 0L
                             if (d.inside && untilDone > 0) {
-                                LiveTimer(context, SystemClock.elapsedRealtime() + untilDone, countDown = true, colorArgb = 0xFFA9A3AE.toInt(), sizeSp = 12f)
+                                LiveTimer(context, R.layout.widget_chrono, SystemClock.elapsedRealtime() + untilDone, countDown = true, colorArgb = 0xFFA9A3AE.toInt())
                             }
                         }
                     } else if (d.remainingMinutes == 0 && d.targetMinutes > 0) {
