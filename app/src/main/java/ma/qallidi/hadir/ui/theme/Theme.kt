@@ -1,6 +1,8 @@
 package ma.qallidi.hadir.ui.theme
 
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -14,8 +16,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import ma.qallidi.hadir.domain.model.AppStyle
 import ma.qallidi.hadir.i18n.Lang
 import ma.qallidi.hadir.i18n.Strings
 import ma.qallidi.hadir.i18n.StringsEn
@@ -55,9 +59,20 @@ data class HadirColors(
     val navPill: Color,
     val navInk: Color,
     val dashed: Color,
-)
+    /** Selected tab of the bottom bar. */
+    val navOn: Color,
+    val navOnInk: Color,
+    /** Soft shadow under cards; 0 = flat cards with a hairline only. */
+    val cardShadow: Dp = 0.dp,
+    /** Pastel backgrounds for small tiles, in turn; empty = plain cards. */
+    val tiles: List<Color> = emptyList(),
+    /** Far end of the day's progress bar, which starts at [gold]. */
+    val barEnd: Color = outside,
+) {
+    fun tile(index: Int): Brush? = if (tiles.isEmpty()) null else SolidColor(tiles[index % tiles.size])
+}
 
-private val Dark = HadirColors(
+private val GoldDark = HadirColors(
     bg = Color(0xFF0E0D16),
     glowGold = Brush.radialGradient(listOf(Color(0x33F7B32B), Color.Transparent), center = Offset(0f, 0f), radius = 1100f),
     glowCoral = Brush.radialGradient(listOf(Color(0x2EEE6049), Color.Transparent), center = Offset(Float.POSITIVE_INFINITY, 0f), radius = 1000f),
@@ -73,9 +88,10 @@ private val Dark = HadirColors(
     button = Color(0xFFFBF6EE), buttonInk = Color(0xFF0E0D16),
     navPill = Color(0xFF1A1923), navInk = Color(0xFFA9A3AE),
     dashed = Color(0x47FFFFFF),
+    navOn = Color(0xFFF7B32B), navOnInk = Color(0xFF1A1206),
 )
 
-private val Light = HadirColors(
+private val GoldLight = HadirColors(
     bg = Color(0xFFFBF7EF),
     glowGold = Brush.radialGradient(listOf(Color(0x40F7B32B), Color.Transparent), center = Offset(0f, 0f), radius = 1100f),
     glowCoral = Brush.radialGradient(listOf(Color(0x30EE6049), Color.Transparent), center = Offset(Float.POSITIVE_INFINITY, 0f), radius = 1000f),
@@ -91,9 +107,66 @@ private val Light = HadirColors(
     button = Color(0xFF16141F), buttonInk = Color(0xFFFBF6EE),
     navPill = Color(0xFF16141F), navInk = Color(0xB3FFFFFF),
     dashed = Color(0x5216141F),
+    navOn = Color(0xFFF7B32B), navOnInk = Color(0xFF1A1206),
 )
 
-val LocalHadirColors = staticCompositionLocalOf { Dark }
+/** Velvet: the same design in deep burgundy, with a champagne accent and rose for "outside". Always dark. */
+private val Velvet = HadirColors(
+    bg = Color(0xFF16080F),
+    glowGold = Brush.radialGradient(listOf(Color(0x73A3123F), Color.Transparent), center = Offset(0f, 0f), radius = 1200f),
+    glowCoral = Brush.radialGradient(listOf(Color(0x596B2378), Color.Transparent), center = Offset(Float.POSITIVE_INFINITY, 0f), radius = 1100f),
+    ink = Color(0xFFFCF2F0), ink2 = Color(0xFFE6D0D5), muted = Color(0xFFBFA0AB),
+    surface = Color(0xFF2A1120), card = Color(0xFF38182B), line = Color(0x1AFFE4EC), border = Color(0x3DFFE4EC),
+    track = Color(0x1FFFE4EC),
+    inside = Color(0xFFE9C08A), insideText = Color(0xFFF2D3A6),
+    outside = Color(0xFFEC5F88), outsideText = Color(0xFFFF8AAB),
+    insideContainer = Brush.linearGradient(listOf(Color(0xFF611833), Color(0xFF2A1120))),
+    outsideContainer = Brush.linearGradient(listOf(Color(0xFF5A1238), Color(0xFF2A1120))),
+    gold = Color(0xFFE9C08A), onGold = Color(0xFF2A0F18), goldTint = Color(0x2BE9C08A), coralTint = Color(0x33EC5F88),
+    hero = Brush.linearGradient(listOf(Color(0xFF6B1A38), Color(0xFF2F1224))),
+    button = Color(0xFFFCF2F0), buttonInk = Color(0xFF2A0F18),
+    navPill = Color(0xFF2A1120), navInk = Color(0xFFBFA0AB),
+    dashed = Color(0x52FFE4EC),
+    navOn = Color(0xFFE9C08A), navOnInk = Color(0xFF2A0F18),
+)
+
+/** Azure: white cards with soft shadows, blue accent, pastel tiles. Always light. */
+private val Azure = HadirColors(
+    bg = Color(0xFFF7F9FD),
+    glowGold = Brush.radialGradient(listOf(Color(0x1F2563EB), Color.Transparent), center = Offset(0f, 0f), radius = 1100f),
+    glowCoral = Brush.radialGradient(listOf(Color(0x147C6CF0), Color.Transparent), center = Offset(Float.POSITIVE_INFINITY, 0f), radius = 1000f),
+    ink = Color(0xFF16223B), ink2 = Color(0xFF3D4A66), muted = Color(0xFF56627C),
+    surface = Color(0xFFFFFFFF), card = Color(0xFFFFFFFF), line = Color(0x120F2A5C), border = Color(0x662563EB),
+    track = Color(0x140F2A5C),
+    inside = Color(0xFF2563EB), insideText = Color(0xFF1D4ED8),
+    outside = Color(0xFFC94F0E), outsideText = Color(0xFFA83D06),
+    insideContainer = Brush.linearGradient(listOf(Color(0xFFDCE8FF), Color(0xFFF4F8FF))),
+    outsideContainer = Brush.linearGradient(listOf(Color(0xFFFFEBDC), Color(0xFFFFFFFF))),
+    gold = Color(0xFF2563EB), onGold = Color(0xFFFFFFFF), goldTint = Color(0x1A2563EB), coralTint = Color(0x1FF97316),
+    hero = Brush.linearGradient(listOf(Color(0xFFF1F6FF), Color(0xFFDCE8FF))),
+    button = Color(0xFF16223B), buttonInk = Color(0xFFFFFFFF),
+    navPill = Color(0xFFFFFFFF), navInk = Color(0xFF66738E),
+    dashed = Color(0x5216223B),
+    navOn = Color(0xFFE3EDFF), navOnInk = Color(0xFF1D4ED8),
+    cardShadow = 6.dp,
+    barEnd = Color(0xFF60A5FA),
+    tiles = listOf(Color(0xFFE8F6F0), Color(0xFFE1EDFD), Color(0xFFFFF4E3), Color(0xFFEFECFD)),
+)
+
+/** [dark] only matters for the original look: Velvet is always dark, Azure always light. */
+fun paletteOf(style: AppStyle, dark: Boolean): HadirColors = when (style) {
+    AppStyle.GOLD -> if (dark) GoldDark else GoldLight
+    AppStyle.VELVET -> Velvet
+    AppStyle.AZURE -> Azure
+}
+
+fun AppStyle.isDark(modeDark: Boolean): Boolean = when (this) {
+    AppStyle.GOLD -> modeDark
+    AppStyle.VELVET -> true
+    AppStyle.AZURE -> false
+}
+
+val LocalHadirColors = staticCompositionLocalOf { GoldDark }
 val LocalStrings = staticCompositionLocalOf<Strings> { StringsEn }
 
 object Hadir {
@@ -103,9 +176,9 @@ object Hadir {
 }
 
 @Composable
-fun HadirTheme(dark: Boolean = isSystemInDarkTheme(), lang: Lang = Lang.EN, content: @Composable () -> Unit) {
-    val c = if (dark) Dark else Light
-    val scheme = if (dark) {
+fun HadirTheme(dark: Boolean = isSystemInDarkTheme(), style: AppStyle = AppStyle.GOLD, lang: Lang = Lang.EN, content: @Composable () -> Unit) {
+    val c = paletteOf(style, dark)
+    val scheme = if (style.isDark(dark)) {
         darkColorScheme(
             primary = c.gold, onPrimary = c.onGold, secondary = c.outside,
             background = c.bg, surface = c.card, onSurface = c.ink, onSurfaceVariant = c.muted, outline = c.border,

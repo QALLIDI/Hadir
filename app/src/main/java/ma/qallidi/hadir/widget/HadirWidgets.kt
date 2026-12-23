@@ -3,6 +3,7 @@ package ma.qallidi.hadir.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -34,15 +35,17 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import ma.qallidi.hadir.MainActivity
+import ma.qallidi.hadir.domain.model.AppStyle
 import ma.qallidi.hadir.i18n.Formats
 
-private val Bg = Color(0xF21A1923)
-private val Ink = ColorProvider(Color(0xFFFBF6EE))
-private val Muted = ColorProvider(Color(0xFFA9A3AE))
-private val Gold = ColorProvider(Color(0xFFF7B32B))
-private val GoldLight = ColorProvider(Color(0xFFFFC94D))
-private val Coral = ColorProvider(Color(0xFFF2735C))
-private val OnGold = ColorProvider(Color(0xFF1A1206))
+/** The widget's colours for each theme (Glance can't read the Compose theme). */
+private class Paint(val bg: Color, val ink: Color, val muted: Color, val accent: Color, val star: Color, val out: Color)
+
+private fun paintOf(style: AppStyle) = when (style) {
+    AppStyle.GOLD -> Paint(Color(0xF21A1923), Color(0xFFFBF6EE), Color(0xFFA9A3AE), Color(0xFFFFC94D), Color(0xFFF7B32B), Color(0xFFF2735C))
+    AppStyle.VELVET -> Paint(Color(0xF2341226), Color(0xFFFCF2F0), Color(0xFFC9ABB5), Color(0xFFF2D3A6), Color(0xFFE9C08A), Color(0xFFFF8AAB))
+    AppStyle.AZURE -> Paint(Color(0xF7FFFFFF), Color(0xFF16223B), Color(0xFF56627C), Color(0xFF1D4ED8), Color(0xFF2563EB), Color(0xFFA83D06))
+}
 
 private fun t(x: java.time.LocalTime?) = x?.let { Formats.time(it) } ?: "—"
 
@@ -66,7 +69,7 @@ private fun LiveTimer(context: Context, layout: Int, baseRealtime: Long, countDo
 }
 
 @Composable
-private fun Frame(bg: Color = Bg, content: @Composable () -> Unit) {
+private fun Frame(bg: Color, content: @Composable () -> Unit) {
     Column(
         GlanceModifier
             .fillMaxSize()
@@ -82,6 +85,7 @@ class StatusWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = WidgetData.load(context)
         val s = d.strings
+        val p = paintOf(d.style)
         fun hm(m: Int) = Formats.hm(s.lang, m)
         // Room for the 36 sp number at the phone's own text size (48 sp, as in widget_chrono_hero.xml).
         val fontScale = context.resources.configuration.fontScale
@@ -90,7 +94,7 @@ class StatusWidget : GlanceAppWidget() {
         val finishWidth = (84 * fontScale).dp
         val countdownHeight = (18 * fontScale).dp
         provideContent {
-            Frame {
+            Frame(p.bg) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth()) {
                     Text(
                         when {
@@ -99,11 +103,11 @@ class StatusWidget : GlanceAppWidget() {
                             d.inside -> s.insideSince(t(d.since))
                             else -> s.outsideSince(t(d.since))
                         },
-                        style = TextStyle(color = if (d.inside || d.finished) GoldLight else Coral, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                        style = TextStyle(color = ColorProvider(if (d.inside || d.finished) p.accent else p.out), fontSize = 13.sp, fontWeight = FontWeight.Bold),
                         modifier = GlanceModifier.defaultWeight(),
                     )
                     if (d.gameOn && d.streak > 0) {
-                        Text("★ ${d.streak}", style = TextStyle(color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                        Text("★ ${d.streak}", style = TextStyle(color = ColorProvider(p.star), fontSize = 13.sp, fontWeight = FontWeight.Bold))
                     }
                 }
                 Spacer(GlanceModifier.height(10.dp))
@@ -112,35 +116,35 @@ class StatusWidget : GlanceAppWidget() {
                 Row(verticalAlignment = Alignment.Bottom, modifier = GlanceModifier.fillMaxWidth().height(heroHeight)) {
                     if (d.inside && !d.finished) {
                         Box(modifier = GlanceModifier.height(heroHeight), contentAlignment = Alignment.BottomStart) {
-                            LiveTimer(context, R.layout.widget_chrono_hero, SystemClock.elapsedRealtime() - d.workedMillis, countDown = false, colorArgb = 0xFFFBF6EE.toInt())
+                            LiveTimer(context, R.layout.widget_chrono_hero, SystemClock.elapsedRealtime() - d.workedMillis, countDown = false, colorArgb = p.ink.toArgb())
                         }
                     } else {
-                        Text(hm(d.insideMinutes), style = TextStyle(color = Ink, fontSize = 36.sp, fontWeight = FontWeight.Bold))
+                        Text(hm(d.insideMinutes), style = TextStyle(color = ColorProvider(p.ink), fontSize = 36.sp, fontWeight = FontWeight.Bold))
                     }
-                    if (d.targetMinutes > 0) Text("  " + s.ofTarget(hm(d.targetMinutes)), style = TextStyle(color = Muted, fontSize = 14.sp), modifier = GlanceModifier.padding(bottom = 6.dp))
+                    if (d.targetMinutes > 0) Text("  " + s.ofTarget(hm(d.targetMinutes)), style = TextStyle(color = ColorProvider(p.muted), fontSize = 14.sp), modifier = GlanceModifier.padding(bottom = 6.dp))
                 }
                 Spacer(GlanceModifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth()) {
                     Column(modifier = GlanceModifier.defaultWeight()) {
                         if (d.lunchMinutes != null) {
-                            Text(s.lunch, style = TextStyle(color = Muted, fontSize = 11.sp))
-                            Text(s.lunchValue(d.lunchMinutes, d.lunchLimit), style = TextStyle(color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium))
+                            Text(s.lunch, style = TextStyle(color = ColorProvider(p.muted), fontSize = 11.sp))
+                            Text(s.lunchValue(d.lunchMinutes, d.lunchLimit), style = TextStyle(color = ColorProvider(p.ink), fontSize = 14.sp, fontWeight = FontWeight.Medium))
                         }
                     }
                     if (d.targetMinutes > 0 && !d.finished && d.remainingMinutes > 0 && d.doneAt != null) {
                         Column(horizontalAlignment = Alignment.End, modifier = GlanceModifier.width(finishWidth)) {
-                            Text(s.doneAt, style = TextStyle(color = Muted, fontSize = 11.sp))
-                            Text(t(d.doneAt), style = TextStyle(color = GoldLight, fontSize = 20.sp, fontWeight = FontWeight.Bold))
+                            Text(s.doneAt, style = TextStyle(color = ColorProvider(p.muted), fontSize = 11.sp))
+                            Text(t(d.doneAt), style = TextStyle(color = ColorProvider(p.accent), fontSize = 20.sp, fontWeight = FontWeight.Bold))
                             // The old "Temps restant" widget, folded in: a live countdown to the same finish.
                             val untilDone = d.doneAtEpochMillis?.minus(System.currentTimeMillis()) ?: 0L
                             if (d.inside && untilDone > 0) {
                                 Box(modifier = GlanceModifier.fillMaxWidth().height(countdownHeight), contentAlignment = Alignment.CenterEnd) {
-                                    LiveTimer(context, R.layout.widget_chrono, SystemClock.elapsedRealtime() + untilDone, countDown = true, colorArgb = 0xFFA9A3AE.toInt())
+                                    LiveTimer(context, R.layout.widget_chrono, SystemClock.elapsedRealtime() + untilDone, countDown = true, colorArgb = p.muted.toArgb())
                                 }
                             }
                         }
                     } else if (d.remainingMinutes == 0 && d.targetMinutes > 0) {
-                        Text(s.done, style = TextStyle(color = GoldLight, fontSize = 16.sp, fontWeight = FontWeight.Bold))
+                        Text(s.done, style = TextStyle(color = ColorProvider(p.accent), fontSize = 16.sp, fontWeight = FontWeight.Bold))
                     }
                 }
             }

@@ -205,6 +205,7 @@ interface Strings {
     val themeSystem: String
     val themeLight: String
     val themeDark: String
+    fun styleName(s: ma.qallidi.hadir.domain.model.AppStyle): String
     val language: String
     val languagePhone: String
     val showWeather: String

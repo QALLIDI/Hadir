@@ -51,6 +51,7 @@ import ma.qallidi.hadir.ui.screens.settings.PrivacyRoute
 import ma.qallidi.hadir.ui.screens.settings.SettingsRoute
 import ma.qallidi.hadir.ui.screens.today.TodayRoute
 import ma.qallidi.hadir.ui.screens.progress.ProgressRoute
+import ma.qallidi.hadir.ui.components.softShadow
 import ma.qallidi.hadir.ui.theme.Hadir
 
 private data class Tab(val route: String, val icon: ImageVector)
@@ -149,6 +150,7 @@ private fun PillNav(current: String, onSelect: (String) -> Unit) {
             .navigationBarsPadding()
             .padding(start = screen.gutter, end = screen.gutter, top = 6.dp, bottom = if (screen.compact) 10.dp else 14.dp)
             .fillMaxWidth()
+            .softShadow(CircleShape)
             .clip(CircleShape)
             .background(c.navPill)
             .border(1.dp, c.line, CircleShape)
@@ -164,17 +166,17 @@ private fun PillNav(current: String, onSelect: (String) -> Unit) {
                     .height(48.dp)
                     .then(if (on) Modifier else Modifier.width(if (screen.compact) 42.dp else 46.dp))
                     .clip(CircleShape)
-                    .background(if (on) c.gold else Color.Transparent)
+                    .background(if (on) c.navOn else Color.Transparent)
                     .clickable { onSelect(t.route) }
                     .semantics { contentDescription = label }
                     .padding(horizontal = if (on) (if (screen.compact) 12.dp else 14.dp) else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
-                Icon(t.icon, contentDescription = null, tint = if (on) c.onGold else c.navInk, modifier = Modifier.size(20.dp))
+                Icon(t.icon, contentDescription = null, tint = if (on) c.navOnInk else c.navInk, modifier = Modifier.size(20.dp))
                 if (on) {
                     Spacer(Modifier.width(6.dp))
-                    Text(label, color = c.onGold, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Text(label, color = c.navOnInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
         }

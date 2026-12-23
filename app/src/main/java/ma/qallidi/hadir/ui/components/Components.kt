@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
@@ -34,6 +35,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ma.qallidi.hadir.ui.theme.Hadir
 import ma.qallidi.hadir.ui.theme.NumberStyle
+
+/** The theme's card shadow; does nothing in the flat themes. */
+@Composable
+fun Modifier.softShadow(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val c = Hadir.colors
+    if (c.cardShadow == 0.dp) return this
+    val tint = c.gold.copy(alpha = 0.35f)
+    return this.shadow(c.cardShadow, shape, ambientColor = tint, spotColor = tint)
+}
 
 /** Scrollable screen body with the standard title. */
 @Composable
@@ -60,6 +70,7 @@ fun HadirCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
         modifier
             .fillMaxWidth()
+            .softShadow(RoundedCornerShape(22.dp))
             .clip(RoundedCornerShape(22.dp))
             .background(Hadir.colors.surface)
             .border(1.dp, Hadir.colors.line, RoundedCornerShape(22.dp)),
@@ -124,6 +135,7 @@ fun V2Card(modifier: Modifier = Modifier, brush: androidx.compose.ui.graphics.Br
     Column(
         modifier
             .fillMaxWidth()
+            .softShadow(shape)
             .clip(shape)
             .then(if (brush != null) Modifier.background(brush) else Modifier.background(c.surface))
             .border(1.dp, c.line, shape),

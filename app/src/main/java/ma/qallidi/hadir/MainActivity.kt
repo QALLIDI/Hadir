@@ -34,6 +34,7 @@ import ma.qallidi.hadir.ui.lock.LockScreen
 import ma.qallidi.hadir.ui.navigation.HadirNavHost
 import ma.qallidi.hadir.ui.theme.Hadir
 import ma.qallidi.hadir.ui.theme.HadirTheme
+import ma.qallidi.hadir.ui.theme.isDark
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -59,11 +60,12 @@ class MainActivity : FragmentActivity() {
         setContent {
             val s by settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
             val appLock by settings.appLock.collectAsStateWithLifecycle(initialValue = null)
-            val dark = when (s.theme) {
+            val modeDark = when (s.theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
+            val dark = s.style.isDark(modeDark)
             LaunchedEffect(dark) {
                 enableEdgeToEdge(
                     statusBarStyle = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -89,7 +91,7 @@ class MainActivity : FragmentActivity() {
                 }
                 onPauseOrDispose { }
             }
-            HadirTheme(dark = dark, lang = lang) {
+            HadirTheme(dark = dark, style = s.style, lang = lang) {
                 Box(Modifier.fillMaxSize().background(Hadir.colors.bg)) {
                     // Kept alive under the lock, so a photo or file picked outside the app is not lost.
                     if (appLock != null && (!locked || opened.value)) {

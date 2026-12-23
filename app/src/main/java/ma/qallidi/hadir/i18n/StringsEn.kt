@@ -237,6 +237,11 @@ object StringsEn : Strings {
     override val themeSystem = "Auto"
     override val themeLight = "Light"
     override val themeDark = "Dark"
+    override fun styleName(s: ma.qallidi.hadir.domain.model.AppStyle) = when (s) {
+        ma.qallidi.hadir.domain.model.AppStyle.GOLD -> "Gold"
+        ma.qallidi.hadir.domain.model.AppStyle.VELVET -> "Velvet"
+        ma.qallidi.hadir.domain.model.AppStyle.AZURE -> "Azure"
+    }
     override val language = "Language"
     override val languagePhone = "Phone"
     override val showWeather = "Weather on Today"

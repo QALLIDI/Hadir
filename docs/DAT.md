@@ -339,6 +339,8 @@ The palette takes the colours of the company logo: gold, coral and ink. **The lo
 
 **Light theme:** v1 light tokens stay until a v2 light palette is designed (open point §12-3).
 
+**Colour themes (V2.7, `AppStyle`, key `app_style`):** **Gold** (default, tokens above; follows Auto / Light / Dark), **Velvet** (burgundy `#16080F` / `#2A1120`, champagne accent `#E9C08A`, rose for outside; always dark), **Azure** (white cards with soft shadows, blue accent `#2563EB`, pastel tiles; always light). Same layout and token names everywhere (`gold` = the theme's accent, `coral` = its "outside" colour). The widget follows the theme.
+
 ---
 
 ## 10. Languages (v2)

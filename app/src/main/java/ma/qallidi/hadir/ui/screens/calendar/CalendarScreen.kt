@@ -142,12 +142,12 @@ private fun CalendarScreen(state: CalendarUiState, vm: CalendarViewModel) {
         val onTarget = past.count { it.insideMinutes >= it.plan.targetMinutes }
         val short = past.size - onTarget
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("$onTarget", t.statOnTarget, c.gold, Modifier.weight(1f))
-            StatTile("$short", t.statShort, c.outsideText, Modifier.weight(1f))
+            StatTile("$onTarget", t.statOnTarget, c.gold, Modifier.weight(1f), c.tile(0))
+            StatTile("$short", t.statShort, c.outsideText, Modifier.weight(1f), c.tile(2))
             if (state.settings.gameEnabled) {
-                StatTile("+${state.game.xpBetween(state.month.atDay(1), state.month.atEndOfMonth())}", t.statXp, c.gold, Modifier.weight(1f))
+                StatTile("+${state.game.xpBetween(state.month.atDay(1), state.month.atEndOfMonth())}", t.statXp, c.gold, Modifier.weight(1f), c.tile(3))
             } else {
-                StatTile(signedHmL(tot.balanceMinutes), t.monthBalance, c.insideText, Modifier.weight(1f))
+                StatTile(signedHmL(tot.balanceMinutes), t.monthBalance, c.insideText, Modifier.weight(1f), c.tile(3))
             }
         }
 
@@ -220,8 +220,8 @@ private fun LegendDot(color: Color, label: String) {
 }
 
 @Composable
-private fun StatTile(value: String, label: String, color: Color, modifier: Modifier) {
-    V2Card(modifier) {
+private fun StatTile(value: String, label: String, color: Color, modifier: Modifier, brush: androidx.compose.ui.graphics.Brush?) {
+    V2Card(modifier, brush) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             FitText(value, fontSize = 22.sp, style = NumberStyle, fontWeight = FontWeight.Bold, color = color)
             Text(label, fontSize = 12.sp, color = Hadir.colors.ink2, maxLines = 2)

@@ -182,6 +182,12 @@ class SettingsViewModel @Inject constructor(
     val photo = profilePhoto.photo
     val weatherNow = weather.current
 
+    fun setStyle(style: ma.qallidi.hadir.domain.model.AppStyle) = viewModelScope.launch {
+        settings.setStyle(style)
+        // The widget wears the same colours.
+        alerts.refresh(null)
+    }
+
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { settings.setTheme(mode) }
 
     fun setLanguage(lang: ma.qallidi.hadir.i18n.AppLanguage) = viewModelScope.launch {

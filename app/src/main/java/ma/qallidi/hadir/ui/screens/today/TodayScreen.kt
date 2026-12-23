@@ -364,7 +364,7 @@ private fun Hero(state: TodayUiState, fmt: (Instant) -> String, onResume: () -> 
                     }
                     Bar(
                         if (target == 0) 0f else insideMin.toFloat() / target,
-                        fill = Brush.horizontalGradient(listOf(c.gold, c.outside)),
+                        fill = Brush.horizontalGradient(listOf(c.gold, c.barEnd)),
                     )
                     Row {
                         HeroStat(t.remaining, Formats.hm(lang, s.remaining.toMinutes().toInt()), c.ink, Modifier.weight(1f))

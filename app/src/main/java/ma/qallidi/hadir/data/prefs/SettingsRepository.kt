@@ -23,6 +23,7 @@ import ma.qallidi.hadir.domain.engine.StidRules
 import ma.qallidi.hadir.domain.engine.GeoPoint
 import ma.qallidi.hadir.domain.engine.HrColumnMapping
 import ma.qallidi.hadir.domain.engine.OfficePlaces
+import ma.qallidi.hadir.domain.model.AppStyle
 import ma.qallidi.hadir.domain.model.ScheduleSettings
 import ma.qallidi.hadir.domain.model.WorkRules
 import ma.qallidi.hadir.domain.game.Celebrations
@@ -77,6 +78,7 @@ data class AppSettings(
     val exportName: String = "",
     val hrMapping: HrColumnMapping? = null,
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    val style: AppStyle = AppStyle.GOLD,
     val readerEnabled: Boolean = true,
     /** Office STid readers saved from "Find my reader". */
     val readers: List<SavedReader> = emptyList(),
@@ -152,6 +154,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val exportName = stringPreferencesKey("export_name")
         val hrMapping = stringPreferencesKey("hr_mapping")
         val theme = stringPreferencesKey("theme")
+        val style = stringPreferencesKey("app_style")
         val language = stringPreferencesKey("language")
         val gameOn = booleanPreferencesKey("game_enabled")
         val dailyGoals = intPreferencesKey("daily_goals")
@@ -298,6 +301,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         context.settingsStore.edit { it[K.theme] = mode.name }
     }
 
+    suspend fun setStyle(style: AppStyle) {
+        context.settingsStore.edit { it[K.style] = style.name }
+    }
+
     suspend fun setLanguage(lang: AppLanguage) {
         context.settingsStore.edit { it[K.language] = lang.name }
     }
@@ -419,6 +426,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             exportName = this[K.exportName] ?: "",
             hrMapping = parseMapping(this[K.hrMapping]),
             theme = ThemeMode.entries.firstOrNull { it.name == this[K.theme] } ?: ThemeMode.SYSTEM,
+            style = AppStyle.entries.firstOrNull { it.name == this[K.style] } ?: AppStyle.GOLD,
             language = AppLanguage.entries.firstOrNull { it.name == this[K.language] } ?: AppLanguage.SYSTEM,
             gameEnabled = this[K.gameOn] ?: true,
             dailyGoals = (this[K.dailyGoals] ?: 2).coerceIn(1, 2),

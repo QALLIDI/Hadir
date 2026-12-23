@@ -1,6 +1,7 @@
 package ma.qallidi.hadir.widget
 
 import android.content.Context
+import ma.qallidi.hadir.domain.model.AppStyle
 import ma.qallidi.hadir.di.receiverEntryPoint
 import ma.qallidi.hadir.domain.engine.DayCalculator
 import ma.qallidi.hadir.domain.engine.DayPlanner
@@ -36,6 +37,7 @@ data class WidgetData(
     val streak: Int = 0,
     val xpToday: Int = 0,
     val gameOn: Boolean = false,
+    val style: AppStyle = AppStyle.GOLD,
 ) {
     val progress: Float get() = if (targetMinutes == 0) 0f else (insideMinutes.toFloat() / targetMinutes).coerceIn(0f, 1f)
 
@@ -77,6 +79,7 @@ data class WidgetData(
                 streak = game?.streaks?.onTime ?: 0,
                 xpToday = game?.today?.xp ?: 0,
                 gameOn = game != null,
+                style = settings.style,
             )
         }
     }

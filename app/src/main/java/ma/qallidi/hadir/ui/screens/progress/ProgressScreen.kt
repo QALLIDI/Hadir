@@ -101,8 +101,8 @@ private fun ProgressScreen(state: ProgressUiState) {
         // Streaks
         SectionLabel(t.streaksTitle)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StreakTile(g.streaks.onTime, t.streakOnTime, c.gold, Modifier.weight(1f))
-            StreakTile(g.streaks.everyBadge, t.streakBadge, c.insideText, Modifier.weight(1f))
+            StreakTile(g.streaks.onTime, t.streakOnTime, c.gold, Modifier.weight(1f), c.tile(0))
+            StreakTile(g.streaks.everyBadge, t.streakBadge, c.insideText, Modifier.weight(1f), c.tile(1))
         }
 
         // Trophies, three per row
@@ -120,10 +120,10 @@ private fun ProgressScreen(state: ProgressUiState) {
 }
 
 @Composable
-private fun StreakTile(n: Int, label: String, color: Color, modifier: Modifier) {
+private fun StreakTile(n: Int, label: String, color: Color, modifier: Modifier, brush: androidx.compose.ui.graphics.Brush?) {
     val c = Hadir.colors
     val t = Hadir.strings
-    V2Card(modifier) {
+    V2Card(modifier, brush) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("$n", style = NumberStyle, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = color)
@@ -139,7 +139,7 @@ private fun StreakTile(n: Int, label: String, color: Color, modifier: Modifier) 
 private fun TrophyTile(tr: Trophy, modifier: Modifier) {
     val c = Hadir.colors
     val t = Hadir.strings
-    V2Card(modifier.alpha(if (tr.unlocked) 1f else 0.62f)) {
+    V2Card(modifier.alpha(if (tr.unlocked) 1f else 0.62f), if (tr.unlocked) c.tile(tr.kind.ordinal) else null) {
         Column(Modifier.padding(10.dp).heightIn(min = 96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Box(
                 Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).background(if (tr.unlocked) c.gold else c.track),

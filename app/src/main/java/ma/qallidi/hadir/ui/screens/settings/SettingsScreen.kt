@@ -63,6 +63,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ma.qallidi.hadir.data.prefs.AlertToggle
 import ma.qallidi.hadir.data.prefs.SettingsRepository
+import ma.qallidi.hadir.domain.model.AppStyle
 import ma.qallidi.hadir.data.prefs.ThemeMode
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.material.icons.filled.Person
@@ -71,7 +72,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import ma.qallidi.hadir.domain.engine.StidVerdict
 import ma.qallidi.hadir.ui.lock.AppLock
 import ma.qallidi.hadir.ui.lock.fragmentActivity
+import ma.qallidi.hadir.ui.components.softShadow
 import ma.qallidi.hadir.ui.theme.Hadir
+import ma.qallidi.hadir.ui.theme.paletteOf
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import ma.qallidi.hadir.ui.theme.NumberStyle
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -552,7 +557,14 @@ private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
                 ).forEach { (l, label) -> GoldChip(s.language == l, label) { vm.setLanguage(l) } }
             }
             Text(t.theme, color = c.ink, fontSize = 14.sp, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp))
-            androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppStyle.entries.forEach { st -> StyleTile(st, s.style == st, Modifier.weight(1f)) { vm.setStyle(st) } }
+            }
+            // Velvet is always dark and Azure always light, so the mode only applies to the original.
+            if (s.style == AppStyle.GOLD) androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { m ->
                     GoldChip(s.theme == m, when (m) { ThemeMode.SYSTEM -> t.themeSystem; ThemeMode.LIGHT -> t.themeLight; ThemeMode.DARK -> t.themeDark }) {
                         vm.setTheme(m)
@@ -577,6 +589,40 @@ private fun AppearanceCard(state: SettingsUiState, vm: SettingsViewModel) {
             }
             Text(t.weatherNote, fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
         }
+    }
+}
+
+/** A small preview of a colour theme, drawn with that theme's own colours. */
+@Composable
+private fun StyleTile(style: AppStyle, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = Hadir.colors
+    val t = Hadir.strings
+    val p = paletteOf(style, androidx.compose.foundation.isSystemInDarkTheme())
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .border(if (selected) 2.dp else 1.dp, if (selected) c.gold else c.border, shape)
+            .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+            .padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(p.bg).background(p.glowGold).padding(7.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(7.dp)).background(p.hero)) {
+                Box(Modifier.padding(6.dp).size(12.dp).clip(CircleShape).background(p.gold))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.weight(1f).height(9.dp).clip(CircleShape).background(p.gold))
+                Box(Modifier.weight(1f).height(9.dp).clip(CircleShape).background(p.outside))
+            }
+        }
+        Text(
+            t.styleName(style), color = c.ink, fontSize = 13.sp, maxLines = 1,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+        )
     }
 }
 
@@ -939,6 +985,7 @@ private fun Card(content: @Composable () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
+            .softShadow(RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
             .background(Hadir.colors.surface)
             .border(1.dp, Hadir.colors.line, RoundedCornerShape(20.dp)),
