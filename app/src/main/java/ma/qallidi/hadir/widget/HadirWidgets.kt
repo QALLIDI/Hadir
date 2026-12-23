@@ -1,17 +1,21 @@
 package ma.qallidi.hadir.widget
 
 import android.content.Context
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalSize
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
@@ -23,6 +27,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
@@ -70,7 +75,7 @@ private fun LiveTimer(context: Context, layout: Int, baseRealtime: Long, countDo
 }
 
 @Composable
-private fun Frame(bg: Color, content: @Composable () -> Unit) {
+private fun Frame(bg: Color, content: @Composable ColumnScope.() -> Unit) {
     Column(
         GlanceModifier
             .fillMaxSize()
@@ -83,6 +88,11 @@ private fun Frame(bg: Color, content: @Composable () -> Unit) {
 
 /** Large: status, worked vs target, progress, lunch, done at and the streak (v2). */
 class StatusWidget : GlanceAppWidget() {
+    // The launcher picks the biggest layout that fits. Sizes grow with the phone's text size, so text never overflows.
+    private val small = DpSize(120.dp, 60.dp)
+    private val big = (Resources.getSystem().configuration.fontScale).let { DpSize((296 * it).dp, (158 * it).dp) }
+    override val sizeMode = SizeMode.Responsive(setOf(small, big))
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = WidgetData.load(context)
         val s = d.strings
@@ -95,6 +105,10 @@ class StatusWidget : GlanceAppWidget() {
         val finishWidth = (84 * fontScale).dp
         val countdownHeight = (18 * fontScale).dp
         provideContent {
+            if (LocalSize.current.width >= big.width) {
+                Frame(p.bg) { BigStatus(context, d, p, fontScale) }
+                return@provideContent
+            }
             Frame(p.bg) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth()) {
                     Text(
@@ -149,6 +163,83 @@ class StatusWidget : GlanceAppWidget() {
                     }
                 }
             }
+        }
+    }
+}
+
+/** The roomy version (about 4 x 2 cells and up): big timer, then time left, break and finish time across the bottom. */
+@Composable
+private fun ColumnScope.BigStatus(context: Context, d: WidgetData, p: Paint, fontScale: Float) {
+    val s = d.strings
+    fun hm(m: Int) = Formats.hm(s.lang, m)
+    // Embedded timers need explicit sizes around them, matching their layout files.
+    fun sized(sp: Int) = (sp * fontScale).dp
+    val label = TextStyle(color = ColorProvider(p.muted), fontSize = 13.sp)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth()) {
+        Text(
+            when {
+                !d.hasEvents -> d.dayLabel ?: s.notArrived
+                d.finished -> s.dayFinishedLeft(t(d.since))
+                d.inside -> s.insideSince(t(d.since))
+                else -> s.outsideSince(t(d.since))
+            },
+            style = TextStyle(color = ColorProvider(if (d.inside || d.finished) p.accent else p.out), fontSize = 16.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+            modifier = GlanceModifier.defaultWeight(),
+        )
+        if (d.gameOn && d.streak > 0) {
+            Text("★ ${d.streak}", style = TextStyle(color = ColorProvider(p.star), fontSize = 16.sp, fontWeight = FontWeight.Bold))
+        }
+    }
+    Spacer(GlanceModifier.defaultWeight())
+    Row(verticalAlignment = Alignment.Bottom, modifier = GlanceModifier.fillMaxWidth().height(sized(62))) {
+        if (d.inside && !d.finished) {
+            Box(modifier = GlanceModifier.height(sized(62)), contentAlignment = Alignment.BottomStart) {
+                LiveTimer(context, R.layout.widget_chrono_hero_big, SystemClock.elapsedRealtime() - d.workedMillis, countDown = false, colorArgb = p.ink.toArgb())
+            }
+        } else {
+            Text(hm(d.insideMinutes), style = TextStyle(color = ColorProvider(p.ink), fontSize = 50.sp, fontWeight = FontWeight.Bold))
+        }
+        if (d.targetMinutes > 0) {
+            Text(
+                "  " + s.ofTarget(hm(d.targetMinutes)), maxLines = 1,
+                style = TextStyle(color = ColorProvider(p.muted), fontSize = 17.sp), modifier = GlanceModifier.padding(bottom = 9.dp),
+            )
+        }
+    }
+    Spacer(GlanceModifier.defaultWeight())
+    Row(verticalAlignment = Alignment.Bottom, modifier = GlanceModifier.fillMaxWidth()) {
+        val open = d.targetMinutes > 0 && !d.finished && d.remainingMinutes > 0
+        if (open) {
+            Column(modifier = GlanceModifier.width(sized(106))) {
+                Text(s.remaining, style = label, maxLines = 1)
+                val untilDone = d.doneAtEpochMillis?.minus(System.currentTimeMillis()) ?: 0L
+                Box(modifier = GlanceModifier.fillMaxWidth().height(sized(34)), contentAlignment = Alignment.CenterStart) {
+                    if (d.inside && untilDone > 0) {
+                        LiveTimer(context, R.layout.widget_chrono_mid, SystemClock.elapsedRealtime() + untilDone, countDown = true, colorArgb = p.ink.toArgb())
+                    } else {
+                        Text(hm(d.remainingMinutes), style = TextStyle(color = ColorProvider(p.ink), fontSize = 24.sp, fontWeight = FontWeight.Bold))
+                    }
+                }
+            }
+        }
+        Column(modifier = GlanceModifier.defaultWeight()) {
+            if (d.lunchMinutes != null) {
+                Text(s.lunch, style = label, maxLines = 1)
+                Box(modifier = GlanceModifier.height(sized(34)), contentAlignment = Alignment.CenterStart) {
+                    Text(s.lunchValue(d.lunchMinutes, d.lunchLimit), style = TextStyle(color = ColorProvider(p.ink), fontSize = 16.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+                }
+            }
+        }
+        if (open && d.doneAt != null) {
+            Column(horizontalAlignment = Alignment.End, modifier = GlanceModifier.width(sized(92))) {
+                Text(s.doneAt, style = label, maxLines = 1)
+                Box(modifier = GlanceModifier.fillMaxWidth().height(sized(34)), contentAlignment = Alignment.CenterEnd) {
+                    Text(t(d.doneAt), style = TextStyle(color = ColorProvider(p.accent), fontSize = 28.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                }
+            }
+        } else if (d.remainingMinutes == 0 && d.targetMinutes > 0) {
+            Text(s.done, style = TextStyle(color = ColorProvider(p.accent), fontSize = 24.sp, fontWeight = FontWeight.Bold))
         }
     }
 }
