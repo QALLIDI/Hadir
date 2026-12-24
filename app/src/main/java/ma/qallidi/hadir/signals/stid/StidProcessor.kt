@@ -1,6 +1,5 @@
 package ma.qallidi.hadir.signals.stid
 
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.data.prefs.StidLog
@@ -24,7 +23,7 @@ class StidProcessor @Inject constructor(
     private val log: StidLog,
     private val recorder: SignalRecorder,
 ) {
-    private val lock = Mutex()
+    private val lock get() = log.badgeLock
 
     /**
      * The "Successful identification" panel appeared on STid's screen: a real badge. One per appearance;
@@ -36,14 +35,16 @@ class StidProcessor @Inject constructor(
         val recent = log.current()
         val lastBadgeAt = recent.firstOrNull { it.verdict.isBadge }?.notice?.at
         val duplicate = lastBadgeAt != null && java.time.Duration.between(lastBadgeAt, at).abs().seconds < 20
+        val seenByReader = log.alreadySeen(StidLog.SCREEN, at)
         // Reader name only; the card number shown on screen is never stored.
         val notice = StidNotice(s.stidRules().packageName, "screen", "STid screen", line, false, at)
-        log.add(StidLogEntry(notice, if (duplicate) StidVerdict.DUPLICATE else StidVerdict.BADGE))
-        if (!duplicate) {
-            recorder.record(
-                Signal(SignalSource.STID, SignalKind.BADGE, at),
-                JSONObject().put("via", "screen").put("text", line).toString(),
-            )
+        log.add(StidLogEntry(notice, if (duplicate || seenByReader) StidVerdict.DUPLICATE else StidVerdict.BADGE))
+        val signal = Signal(SignalSource.STID, SignalKind.BADGE, at)
+        val payload = JSONObject().put("via", StidLog.SCREEN).put("text", line).toString()
+        when {
+            // The reader already recorded this badge: STid's message is kept as extra evidence, not as another move.
+            seenByReader -> recorder.evidence(signal, payload)
+            !duplicate -> recorder.record(signal, payload)
         }
     }
 

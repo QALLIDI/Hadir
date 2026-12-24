@@ -8,6 +8,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import ma.qallidi.hadir.domain.engine.DoubleBadge
 import ma.qallidi.hadir.domain.engine.StidNotice
 import ma.qallidi.hadir.domain.engine.StidVerdict
 import org.json.JSONArray
@@ -29,9 +31,18 @@ class StidLog @Inject constructor(@ApplicationContext private val context: Conte
 
     private val key = stringPreferencesKey("recent")
 
+    /** Held while a badge is judged and recorded, so the reader and the screen never race each other. */
+    val badgeLock = Mutex()
+
     val recent: Flow<List<StidLogEntry>> = context.stidLogStore.data.map { decode(it[key]) }
 
     suspend fun current(): List<StidLogEntry> = recent.first()
+
+    /** True when another witness (reader or screen) already recorded this badge. */
+    suspend fun alreadySeen(via: String, at: Instant): Boolean {
+        val last = current().firstOrNull { it.verdict.isBadge } ?: return false
+        return DoubleBadge.same(if (last.notice.packageName == READER) READER else SCREEN, last.notice.at, via, at)
+    }
 
     suspend fun add(entry: StidLogEntry) {
         context.stidLogStore.edit { p -> p[key] = encode((listOf(entry) + decode(p[key])).take(MAX)) }
@@ -86,7 +97,9 @@ class StidLog @Inject constructor(@ApplicationContext private val context: Conte
         }
     }
 
-    private companion object {
-        const val MAX = 15
+    companion object {
+        private const val MAX = 15
+        const val READER = "reader"
+        const val SCREEN = "screen"
     }
 }

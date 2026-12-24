@@ -7,6 +7,7 @@ import ma.qallidi.hadir.data.db.HadirDatabase
 import ma.qallidi.hadir.data.db.PresenceEventEntity
 import ma.qallidi.hadir.data.db.PresenceEventRevisionEntity
 import ma.qallidi.hadir.data.db.RawSignalEntity
+import ma.qallidi.hadir.domain.engine.DoubleBadge
 import ma.qallidi.hadir.domain.engine.FusionChange
 import ma.qallidi.hadir.domain.engine.FusionEngine
 import ma.qallidi.hadir.domain.evidence.IntegrityChain
@@ -88,7 +89,42 @@ class PresenceRepository @Inject constructor(
     }
 
     /** Cleans the phantom moves an older version may have stored today. */
-    suspend fun cleanDay(day: LocalDate) = db.withTransaction { dropRedundant(day.toString(), clock.millis()) }
+    suspend fun cleanDay(day: LocalDate) = db.withTransaction {
+        repairDoubles(day, clock.millis())
+        dropRedundant(day.toString(), clock.millis())
+    }
+
+    /** One badge stored as two moves (reader + STid screen). The signals say what saw each badge; every change is audited. */
+    private suspend fun repairDoubles(day: LocalDate, now: Long) {
+        val from = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val to = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+        val via = signals.find(SignalSource.STID.name, SignalKind.BADGE.name, from, to).mapNotNull { s ->
+            val payload = s.payloadJson.orEmpty()
+            listOf("reader", "screen").firstOrNull { "\"via\":\"$it\"" in payload }?.let { Instant.ofEpochMilli(s.atUtc) to it }
+        }.toMap()
+        val rows = events.getDay(day.toString())
+        val repair = DoubleBadge.repair(rows.map { it.toDomain() }, via)
+        repair.removed.forEach { e ->
+            val row = rows.first { it.id == e.id }
+            events.delete(row)
+            events.insertRevision(
+                PresenceEventRevisionEntity(
+                    eventId = row.id, oldJson = "{\"direction\":\"${row.direction}\",\"atUtc\":${row.atUtc},\"sources\":\"${row.sources}\"}",
+                    newJson = "{\"deleted\":true}", changedAt = now, reason = "Same badge seen by the reader and by STid's screen",
+                ),
+            )
+        }
+        repair.flipped.forEach { e ->
+            val row = rows.first { it.id == e.id }
+            events.update(row.copy(direction = e.direction.name, updatedAt = now))
+            events.insertRevision(
+                PresenceEventRevisionEntity(
+                    eventId = row.id, oldJson = "{\"direction\":\"${row.direction}\"}", newJson = "{\"direction\":\"${e.direction.name}\"}",
+                    changedAt = now, reason = "Direction was swapped by a badge counted twice",
+                ),
+            )
+        }
+    }
 
     /** The raw signals behind a dropped event are kept, and the removal is written to the audit trail. */
     private suspend fun dropRedundant(day: String, now: Long) {

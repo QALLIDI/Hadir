@@ -1,6 +1,5 @@
 package ma.qallidi.hadir.signals.reader
 
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.data.prefs.StidLog
@@ -28,7 +27,7 @@ class ReaderProcessor @Inject constructor(
     private val recorder: SignalRecorder,
     private val log: StidLog,
 ) {
-    private val lock = Mutex()
+    private val lock get() = log.badgeLock
     private var state = ReaderState()
     private var restored = false
 
@@ -47,10 +46,16 @@ class ReaderProcessor @Inject constructor(
         if (!badge) return@withLock
 
         // The reader is the badge: it records the entry/exit by itself (GPS/Wi-Fi only add to it).
-        val change = recorder.record(
-            Signal(SignalSource.STID, SignalKind.BADGE, at),
-            JSONObject().put("via", "reader").put("rssi", rssi).put("reader", reader.name).toString(),
-        )
+        val signal = Signal(SignalSource.STID, SignalKind.BADGE, at)
+        val payload = JSONObject().put("via", StidLog.READER).put("rssi", rssi).put("reader", reader.name).toString()
+        val title = "Reader ${reader.name.ifBlank { address.takeLast(5) }}"
+        // STid's screen already recorded this badge: extra evidence, not another move.
+        if (log.alreadySeen(StidLog.READER, at)) {
+            recorder.evidence(signal, payload)
+            log.add(StidLogEntry(StidNotice(SOURCE, address, title, "$rssi dBm · same badge as STid's screen", false, at), StidVerdict.DUPLICATE))
+            return@withLock
+        }
+        val change = recorder.record(signal, payload)
         val what = when (change) {
             is FusionChange.Added -> if (change.event.direction == Direction.IN) "entry recorded" else "exit recorded"
             is FusionChange.Merged -> "confirmed your move"
@@ -58,7 +63,7 @@ class ReaderProcessor @Inject constructor(
         }
         log.add(
             StidLogEntry(
-                StidNotice(SOURCE, address, "Reader ${reader.name.ifBlank { address.takeLast(5) }}", "$rssi dBm · $what", false, at),
+                StidNotice(SOURCE, address, title, "$rssi dBm · $what", false, at),
                 StidVerdict.BADGE,
             ),
         )
@@ -66,6 +71,6 @@ class ReaderProcessor @Inject constructor(
 
     companion object {
         /** Marks reader entries in the shared badge log. */
-        const val SOURCE = "reader"
+        const val SOURCE = StidLog.READER
     }
 }

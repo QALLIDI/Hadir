@@ -2,6 +2,7 @@
 
 ## V2 (December 2026)
 
+- **V2.9.2** A badge seen by both the reader and STid's screen counts once; doubles stored today are repaired.
 - **V2.9.1** STid success screen read more reliably; alerts when the STid service has stopped or Bluetooth is off; reader scan restarts with Bluetooth.
 - **V2.9** Full backup and restore (settings, history, evidence, calendar) in one file, for a reinstall. History saved by itself in `Downloads/Hadir/history`: one CSV per month and one line per month in `hadir-months.csv`.
 - **V2.8** New logo "La journée" (app icon and notification icon). README rewritten for new users.
