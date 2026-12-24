@@ -118,8 +118,8 @@ fun BadgeRoute(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SignalChip(t.sigReader, s.readerEnabled && s.readers.isNotEmpty())
-            SignalChip(t.sigStid, s.stidEnabled && state.setup.stidScreen)
+            SignalChip(t.sigReader, s.readerEnabled && s.readers.isNotEmpty() && state.setup.bluetoothOn)
+            SignalChip(t.sigStid, s.stidEnabled && state.setup.stidRunning)
             SignalChip(t.sigWifi, s.wifiEnabled && s.officeSsids.isNotEmpty())
             SignalChip(t.sigGps, s.workplace != null && state.setup.backgroundLocation)
         }
@@ -869,7 +869,7 @@ private fun StidCard(state: SettingsUiState, vm: SettingsViewModel) {
                                 )
                             }
                             Text(e.notice.title.ifBlank { "STid" }, fontSize = 13.sp, color = c.ink, maxLines = 1)
-                            if (e.notice.text.isNotBlank()) Text(e.notice.text, fontSize = 12.sp, color = c.muted, maxLines = 1)
+                            if (e.notice.text.isNotBlank()) Text(e.notice.text, fontSize = 12.sp, color = c.muted, maxLines = if (e.verdict == StidVerdict.NO_MATCH) 3 else 1)
                         }
                     }
                 }

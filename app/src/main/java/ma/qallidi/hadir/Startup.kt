@@ -1,5 +1,12 @@
 package ma.qallidi.hadir
 
+import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import ma.qallidi.hadir.alerts.AlertCoordinator
@@ -22,6 +29,7 @@ import javax.inject.Singleton
 /** Runs once per process start. Cheap and idempotent, so a missed boot broadcast is harmless. */
 @Singleton
 class Startup @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val notifier: Notifier,
     private val settings: SettingsRepository,
     private val registrar: GeofenceRegistrar,
@@ -34,10 +42,24 @@ class Startup @Inject constructor(
     private val historyFiles: HistoryFiles,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
+    /** Android drops the reader scan when Bluetooth goes off: start it again when it comes back. */
+    private fun watchBluetooth() {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) != BluetoothAdapter.STATE_ON) return
+                scope.launch { settings.current().let { if (it.readerEnabled) reader.startBackground(it.readers) } }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context, receiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED,
+        )
+    }
+
     @OptIn(FlowPreview::class)
     fun run() {
         notifier.createChannels()
         wifi.start()
+        watchBluetooth()
         scope.launch {
             registrar.register(settings.current().workplace)
             settings.current().let { if (it.readerEnabled) reader.startBackground(it.readers) }

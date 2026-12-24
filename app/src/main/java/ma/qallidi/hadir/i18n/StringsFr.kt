@@ -340,6 +340,7 @@ object StringsFr : Strings {
     override val stidNotFound = "STid Mobile ID est introuvable sur ce téléphone."
     override val stidTurnOn = "Activez « Voir les badges STid » dans Configuration, ou enregistrez votre lecteur ci-dessus."
     override val stidOk = "Les badges viennent de votre lecteur et de l'écran « Successful identification » de STid."
+    override fun stidSeenNoSuccess(n: Int) = "STid ouvert : $n textes lus, pas de message de succès"
     override val recentTitle = "Détections récentes"
     override val clear = "Effacer"
     override val recentNone = "Rien pour l'instant. Badgez une fois, puis revenez ici voir ce que Hadir a détecté."
@@ -518,6 +519,8 @@ object StringsFr : Strings {
     override fun hIssue(k: ma.qallidi.hadir.domain.health.DetectionHealth.Issue) = when (k) {
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BATTERY_RESTRICTED -> "La batterie bride Hadir" to "Le système peut couper la détection. Autorise le fonctionnement en arrière-plan."
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.STID_OFF -> "La lecture du badge est coupée" to "Active le service d'accessibilité de Hadir pour capter les badges STid."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.STID_STUCK -> "La lecture du badge s'est arrêtée" to "Elle est autorisée, mais Android ne la fait pas tourner. Dans Accessibilité, désactive « Hadir · STid badge », puis réactive-le."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BLUETOOTH_DISABLED -> "Le Bluetooth est coupé" to "Hadir ne peut pas voir le lecteur de badge. Active le Bluetooth."
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.NOTIFICATIONS_OFF -> "Notifications bloquées" to "Les alertes ne peuvent pas s'afficher. Autorise les notifications."
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BACKGROUND_LOCATION_OFF -> "Localisation en arrière-plan coupée" to "Le geofence ne marche pas app fermée. Choisis « Toujours autoriser »."
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BLUETOOTH_OFF -> "Appareils à proximité coupés" to "Le lecteur ne peut pas être vu. Autorise les appareils à proximité."

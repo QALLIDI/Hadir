@@ -18,6 +18,9 @@ object DetectionHealth {
         /** The STid accessibility reader is off, so badges aren't captured. */
         STID_OFF,
 
+        /** The STid reader is allowed in the settings, but Android isn't running it (after an update, OEM killers). */
+        STID_STUCK,
+
         /** Notifications are blocked, so alerts never show. */
         NOTIFICATIONS_OFF,
 
@@ -26,6 +29,9 @@ object DetectionHealth {
 
         /** No Bluetooth-scan permission, so the reader can't be noticed. */
         BLUETOOTH_OFF,
+
+        /** Bluetooth itself is switched off. */
+        BLUETOOTH_DISABLED,
 
         /** Exact alarms not allowed, so lunch/target alerts can run late. */
         EXACT_ALARMS_OFF,
@@ -60,6 +66,8 @@ object DetectionHealth {
         val withinWorkHours: Boolean,
         val minutesSinceLastSignal: Long?,
         val staleThresholdMinutes: Long = 180,
+        val stidServiceRunning: Boolean = true,
+        val bluetoothOn: Boolean = true,
     )
 
     /** Findings, most severe first; empty when everything needed is in place. */
@@ -68,6 +76,8 @@ object DetectionHealth {
 
         // CRITICAL: things that stop detection outright.
         if (i.stidExpected && !i.stidServiceOn) out += Finding(Issue.STID_OFF, Level.CRITICAL)
+        if (i.stidExpected && i.stidServiceOn && !i.stidServiceRunning) out += Finding(Issue.STID_STUCK, Level.CRITICAL)
+        if (i.readerExpected && i.bluetoothScanOn && !i.bluetoothOn) out += Finding(Issue.BLUETOOTH_DISABLED, Level.CRITICAL)
         if (!i.batteryUnrestricted) out += Finding(Issue.BATTERY_RESTRICTED, Level.CRITICAL)
         if (!i.notificationsOn) out += Finding(Issue.NOTIFICATIONS_OFF, Level.CRITICAL)
         if (i.workplaceSet && i.withinWorkHours &&

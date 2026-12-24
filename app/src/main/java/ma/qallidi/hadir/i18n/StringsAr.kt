@@ -360,6 +360,7 @@ object StringsAr : Strings {
     override val stidNotFound = "تطبيق STid Mobile ID غير موجود على هذا الهاتف."
     override val stidTurnOn = "فعّل «رؤية بطاقات STid» في الإعداد، أو احفظ قارئك أعلاه."
     override val stidOk = "التمريرات تأتي من قارئك ومن شاشة «Successful identification» في STid."
+    override fun stidSeenNoSuccess(n: Int) = "كان STid مفتوحًا: النصوص المقروءة $n، دون رسالة نجاح"
     override val recentTitle = "آخر عمليات الرصد"
     override val clear = "مسح"
     override val recentNone = "لا شيء بعد. مرّر بطاقتك مرة واحدة ثم عد إلى هنا لترى ما رصده Hadir."
@@ -538,6 +539,8 @@ object StringsAr : Strings {
     override fun hIssue(k: ma.qallidi.hadir.domain.health.DetectionHealth.Issue) = when (k) {
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BATTERY_RESTRICTED -> "البطارية تقيّد حضور" to "قد يوقف النظام الرصد. اسمح بالعمل في الخلفية."
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.STID_OFF -> "قراءة البطاقة متوقفة" to "فعّل خدمة الوصول في حضور لالتقاط بطاقات STid."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.STID_STUCK -> "توقفت قراءة البطاقة" to "الخدمة مسموح بها لكن Android لا يشغّلها. في إمكانية الوصول، أوقف «Hadir · STid badge» ثم فعّله من جديد."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BLUETOOTH_DISABLED -> "البلوتوث مغلق" to "لا يستطيع حضور رؤية قارئ البطاقات. شغّل البلوتوث."
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.NOTIFICATIONS_OFF -> "التنبيهات محظورة" to "لا يمكن عرض التنبيهات. اسمح بها."
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BACKGROUND_LOCATION_OFF -> "موقع الخلفية متوقف" to "لا يعمل السياج والتطبيق مغلق. اختر « السماح دائمًا »."
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BLUETOOTH_OFF -> "الأجهزة القريبة متوقفة" to "لا يمكن رؤية القارئ. اسمح بالأجهزة القريبة."

@@ -78,12 +78,23 @@ object StidMatcher {
  * Hadir reads that line from STid's screen (accessibility, STid only). Pure.
  */
 object StidScreenMatcher {
-    private val success = listOf("successful identification", "identification reussie", "identification successful")
-    private val failure = listOf("fail", "echec", "error", "erreur", "refus", "denied")
+    private val subject = listOf("identif", "authentif")
+    private val success = listOf("success", "succes", "reussi")
+    private val failure = listOf("unsuccess", "not success", "sans succes", "non reussi", "pas reussi", "fail", "echec", "error", "erreur", "refus", "denied")
+    private val hints = subject + success + listOf("badge", "access", "acces", "valid", "granted", "autoris")
 
-    /** The success line among the texts on STid's screen, or null. */
+    /** A status message, not a paragraph of help text. */
+    private const val MAX_LENGTH = 120
+
+    /** The success line among the texts on STid's screen, or null. Tolerates small wording changes. */
     fun successLine(texts: List<String>): String? = texts.firstOrNull { t ->
         val n = StidMatcher.normalize(t)
-        success.any { n.contains(it) } && failure.none { n.contains(it) }
+        n.length <= MAX_LENGTH && subject.any { it in n } && success.any { it in n } && failure.none { it in n }
     }?.trim()
+
+    /** A line that looks like a badge message but wasn't recognised, digits masked, to help fix the wording. */
+    fun hint(texts: List<String>): String? = texts.firstOrNull { t ->
+        val n = StidMatcher.normalize(t)
+        n.length <= MAX_LENGTH && hints.any { it in n }
+    }?.trim()?.replace(Regex("\\d"), "•")?.take(60)
 }

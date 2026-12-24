@@ -37,6 +37,13 @@ class StidLog @Inject constructor(@ApplicationContext private val context: Conte
         context.stidLogStore.edit { p -> p[key] = encode((listOf(entry) + decode(p[key])).take(MAX)) }
     }
 
+    /** Like [add], but keeps only the newest entry with this key. */
+    suspend fun replace(entry: StidLogEntry) {
+        context.stidLogStore.edit { p ->
+            p[key] = encode((listOf(entry) + decode(p[key]).filter { it.notice.key != entry.notice.key }).take(MAX))
+        }
+    }
+
     suspend fun clear() {
         context.stidLogStore.edit { it.remove(key) }
     }

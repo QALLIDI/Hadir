@@ -2,6 +2,7 @@ package ma.qallidi.hadir.signals
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.delay
 import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.data.repository.CalendarRepository
 import ma.qallidi.hadir.domain.health.DetectionHealth
@@ -30,8 +31,13 @@ class DetectionHealthRepository @Inject constructor(
     private val workEnd = LocalTime.of(19, 0)
 
     suspend fun findings(): List<DetectionHealth.Finding> {
-        val st = Permissions.status(context)
         val s = settings.current()
+        var st = Permissions.status(context)
+        // Just after Hadir starts, Android needs a moment to bring the STid service back: don't cry wolf.
+        if (s.stidEnabled && st.stidScreen && !st.stidRunning) {
+            delay(4_000)
+            st = Permissions.status(context)
+        }
         val now = clock.instant()
         val today = now.atZone(zone).toLocalDate()
         val isWorkDay = runCatching { calendar.currentContext().plan(today).targetMinutes > 0 }.getOrDefault(true)
@@ -45,6 +51,8 @@ class DetectionHealthRepository @Inject constructor(
                 batteryUnrestricted = st.batteryUnrestricted,
                 stidExpected = s.stidEnabled,
                 stidServiceOn = st.stidScreen,
+                stidServiceRunning = st.stidRunning,
+                bluetoothOn = st.bluetoothOn,
                 notificationsOn = st.notifications,
                 backgroundLocationOn = st.backgroundLocation,
                 readerExpected = s.readerEnabled,

@@ -338,6 +338,7 @@ object StringsEn : Strings {
     override val stidNotFound = "STid Mobile ID was not found on this phone."
     override val stidTurnOn = "Turn on “See STid badges” in Setup, or save your reader above."
     override val stidOk = "Badges come from your reader and STid’s “Successful identification” screen."
+    override fun stidSeenNoSuccess(n: Int) = "STid was open: $n texts read, no success message"
     override val recentTitle = "Recent detections"
     override val clear = "Clear"
     override val recentNone = "None yet. Badge once, then come back here to see what Hadir detected."
@@ -510,6 +511,8 @@ object StringsEn : Strings {
     override fun hIssue(k: ma.qallidi.hadir.domain.health.DetectionHealth.Issue) = when (k) {
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BATTERY_RESTRICTED -> "Battery is restricting Hadir" to "The system can kill detection. Allow it to run in the background."
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.STID_OFF -> "Badge reading is off" to "Turn on Hadir's accessibility service so STid badges are captured."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.STID_STUCK -> "Badge reading has stopped" to "It is allowed, but Android isn't running it. In Accessibility, turn “Hadir · STid badge” off, then on again."
+        ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BLUETOOTH_DISABLED -> "Bluetooth is off" to "Hadir can't notice the badge reader. Turn Bluetooth on."
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.NOTIFICATIONS_OFF -> "Notifications are blocked" to "Alerts can't show. Allow notifications."
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BACKGROUND_LOCATION_OFF -> "Background location is off" to "The geofence can't fire when the app is closed. Allow “All the time”."
         ma.qallidi.hadir.domain.health.DetectionHealth.Issue.BLUETOOTH_OFF -> "Nearby devices is off" to "The reader can't be noticed. Allow nearby devices."

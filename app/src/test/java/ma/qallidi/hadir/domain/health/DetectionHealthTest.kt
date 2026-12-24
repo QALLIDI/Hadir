@@ -37,6 +37,20 @@ class DetectionHealthTest {
         assertFalse(off.any { it.issue == Issue.STID_OFF })
     }
 
+    @Test fun stidAllowedButStopped_isItsOwnProblem() {
+        val f = DetectionHealth.evaluate(healthy().copy(stidServiceRunning = false))
+        assertEquals(listOf(Issue.STID_STUCK), f.map { it.issue })
+        assertEquals(Level.CRITICAL, DetectionHealth.overall(f))
+        // Not allowed at all: only that is reported.
+        val off = DetectionHealth.evaluate(healthy().copy(stidServiceOn = false, stidServiceRunning = false))
+        assertEquals(listOf(Issue.STID_OFF), off.map { it.issue })
+    }
+
+    @Test fun bluetoothSwitchedOff_isCriticalWhenTheReaderIsUsed() {
+        assertEquals(listOf(Issue.BLUETOOTH_DISABLED), DetectionHealth.evaluate(healthy().copy(bluetoothOn = false)).map { it.issue })
+        assertTrue(DetectionHealth.evaluate(healthy().copy(bluetoothOn = false, readerExpected = false)).isEmpty())
+    }
+
     @Test fun batteryRestricted_isCritical() {
         val f = DetectionHealth.evaluate(healthy().copy(batteryUnrestricted = false))
         assertEquals(Level.CRITICAL, DetectionHealth.overall(f))

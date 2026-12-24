@@ -267,6 +267,7 @@ Everything registered in the background (geofence, Wi-Fi, BLE scan, alarms) is r
 - STid gives no badge notification, only a vibration. The notification listener is **not registered**.
 - **Reader badge:** the user saves the reader once ("Find my reader"). `ReaderProximity` emits one badge per approach: a strong signal after at least 45 s away, at least 90 s between badges, threshold −70 dBm by default.
 - **STid screen:** "Successful identification : …" gives one badge; duplicates within 20 s are ignored. **The card number on that screen is never stored.**
+- **STid screen, V2.9.1:** the whole STid window is read (texts and descriptions); a new panel counts as soon as the previous one is gone. A visit without a success message leaves one note in the badge log (count and one masked line). Detection health tells "allowed" from "really running", and Bluetooth switched off; the reader scan restarts when Bluetooth comes back.
 - **Exact positions:** reader, desk, and the door after the reader. Each is saved with "I'm here" (best of 4 fixes). Saving the desk re-centres the geofence on it.
 
 ### 6.4 HR import, exports, backup

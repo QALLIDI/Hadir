@@ -11,6 +11,7 @@ import ma.qallidi.hadir.domain.engine.StidVerdict
 import ma.qallidi.hadir.domain.model.Signal
 import ma.qallidi.hadir.domain.model.SignalKind
 import ma.qallidi.hadir.domain.model.SignalSource
+import ma.qallidi.hadir.i18n.strings
 import ma.qallidi.hadir.signals.SignalRecorder
 import org.json.JSONObject
 import javax.inject.Inject
@@ -44,6 +45,17 @@ class StidProcessor @Inject constructor(
                 JSONObject().put("via", "screen").put("text", line).toString(),
             )
         }
+    }
+
+    /**
+     * STid was open but no success message was seen: a note in the badge log, to tell "Hadir can't read STid"
+     * from "no badge". Only a count and one masked line, never the card or its number. The last note replaces the previous one.
+     */
+    suspend fun screenWithoutSuccess(texts: Int, hint: String?, at: java.time.Instant) = lock.withLock {
+        val s = settings.current()
+        if (!s.stidEnabled) return@withLock
+        val text = s.language.strings().stidSeenNoSuccess(texts) + (hint?.let { " · “$it”" } ?: "")
+        log.replace(StidLogEntry(StidNotice(s.stidRules().packageName, "screen-note", "STid screen", text, false, at), StidVerdict.NO_MATCH))
     }
 
     /** [read] is only called for the STid package, so other apps' notifications are never read. */

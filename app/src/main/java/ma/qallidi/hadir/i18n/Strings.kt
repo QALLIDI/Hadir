@@ -302,6 +302,7 @@ interface Strings {
     val stidNotFound: String
     val stidTurnOn: String
     val stidOk: String
+    fun stidSeenNoSuccess(n: Int): String
     val recentTitle: String
     val clear: String
     val recentNone: String

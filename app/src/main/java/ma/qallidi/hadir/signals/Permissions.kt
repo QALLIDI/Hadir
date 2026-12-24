@@ -1,13 +1,17 @@
 package ma.qallidi.hadir.signals
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.AlarmManager
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
+import android.view.accessibility.AccessibilityManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import ma.qallidi.hadir.signals.stid.StidScreenService
 
 /** Current state of everything detection needs (DAT §6.1). Read on every resume; never cached. */
 data class SetupStatus(
@@ -22,6 +26,9 @@ data class SetupStatus(
     val nearbyDevices: Boolean = true,
     /** Hadir's accessibility service is on (reads STid's "Successful identification" panel). */
     val stidScreen: Boolean = false,
+    /** …and Android is really running it, not just allowing it. */
+    val stidRunning: Boolean = false,
+    val bluetoothOn: Boolean = true,
 ) {
     val ready get() = fineLocation && backgroundLocation && notifications
 }
@@ -41,6 +48,11 @@ object Permissions {
         notificationAccess = c.packageName in NotificationManagerCompat.getEnabledListenerPackages(c),
         stidScreen = android.provider.Settings.Secure.getString(c.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             ?.split(':')?.any { it.startsWith(c.packageName + "/") } == true,
+        stidRunning = StidScreenService.connected ||
+            c.getSystemService(AccessibilityManager::class.java)
+                .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { it.resolveInfo?.serviceInfo?.packageName == c.packageName },
+        bluetoothOn = c.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true,
         nearbyDevices = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || granted(c, Manifest.permission.BLUETOOTH_SCAN),
     )
 }

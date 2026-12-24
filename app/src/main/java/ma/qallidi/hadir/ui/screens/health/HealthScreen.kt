@@ -74,7 +74,8 @@ private fun fixIssue(context: Context, issue: Issue, onOpenSettings: () -> Unit)
     val intent: Intent? = when (issue) {
         Issue.BATTERY_RESTRICTED ->
             Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, appUri)
-        Issue.STID_OFF -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        Issue.STID_OFF, Issue.STID_STUCK -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        Issue.BLUETOOTH_DISABLED -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
         Issue.NOTIFICATIONS_OFF -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         Issue.EXACT_ALARMS_OFF ->
