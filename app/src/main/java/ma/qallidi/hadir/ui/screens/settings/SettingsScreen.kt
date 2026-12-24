@@ -178,6 +178,20 @@ fun PrivacyRoute(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
                 }
             }
         }
+        if (vm.historyFilesSupported) {
+            Section(t.historyFilesTitle, null)
+            Card {
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    Toggle(t.historyFilesAuto, state.settings.historyFiles) { vm.setHistoryFiles(it) }
+                    Text(t.historyFilesText, fontSize = 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+                    Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                        ma.qallidi.hadir.ui.components.HButton(
+                            t.saveHistoryNow, onClick = { vm.saveHistoryNow() }, kind = ma.qallidi.hadir.ui.components.ButtonKind.OUTLINE,
+                        )
+                    }
+                }
+            }
+        }
         Section(t.keepAfterReinstall, null)
         BackupCard(vm)
         Text(
@@ -271,6 +285,9 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onOpen
 
         // 0. Profile: photo, name, level
         ProfileCard(state, vm, if (s.gameEnabled) t.levelXp(game.level.number, game.totalXp) else null)
+
+        // A new install: offer the backup before anything else.
+        if (s.workplace == null && s.readers.isEmpty()) LinkRow(t.reinstalledTitle, t.reinstalledSub, onOpenPrivacy)
 
         // 1. Setup checklist
         val setupDone = st.ready && s.workplace != null
@@ -784,7 +801,7 @@ private fun BackupCard(vm: SettingsViewModel) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(t.backupText, fontSize = 12.sp, color = c.muted)
             ma.qallidi.hadir.ui.components.HButton(
-                t.saveToFile, onClick = { exporter.launch("hadir-settings.json") }, kind = ma.qallidi.hadir.ui.components.ButtonKind.PRIMARY,
+                t.saveToFile, onClick = { exporter.launch("hadir-backup.json") }, kind = ma.qallidi.hadir.ui.components.ButtonKind.PRIMARY,
             )
             ma.qallidi.hadir.ui.components.HButton(
                 t.restoreFromFile,

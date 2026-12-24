@@ -9,9 +9,9 @@ import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.data.repository.PresenceRepository
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import ma.qallidi.hadir.di.ApplicationScope
+import ma.qallidi.hadir.evidence.HistoryFiles
 import ma.qallidi.hadir.signals.geofence.GeofenceRegistrar
 import ma.qallidi.hadir.signals.wifi.WifiMonitor
 import ma.qallidi.hadir.signals.reader.ReaderScanner
@@ -31,6 +31,7 @@ class Startup @Inject constructor(
     private val backup: SettingsBackup,
     private val presence: PresenceRepository,
     private val clock: Clock,
+    private val historyFiles: HistoryFiles,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
     @OptIn(FlowPreview::class)
@@ -43,14 +44,16 @@ class Startup @Inject constructor(
             runCatching { presence.cleanDay(presence.dayOf(clock.instant())) }
             alerts.refresh(null)
         }
-        // Keep Downloads/Hadir/hadir-settings.json up to date, so a reinstall can restore everything.
-        scope.launch {
-            settings.settings.distinctUntilChanged().drop(1).debounce(3_000).collect { backup.saveAutoCopy() }
-        }
-        scope.launch {
-            val s = settings.current()
-            // Only once something worth keeping is set (a fresh install must not add an empty copy).
-            if (s.readers.isNotEmpty() || s.workplace != null) backup.saveAutoCopy()
+        // Keep Downloads/Hadir up to date: the full backup (for a reinstall) and the readable history files.
+        if (historyFiles.supported) {
+            scope.launch {
+                historyFiles.changes.debounce(2_000).collect {
+                    val s = settings.current()
+                    // Only once something worth keeping exists (a fresh install must not add an empty copy).
+                    if (s.readers.isNotEmpty() || s.workplace != null || presence.firstDay.first() != null) backup.saveAutoCopy()
+                    historyFiles.autoSave()
+                }
+            }
         }
     }
 }

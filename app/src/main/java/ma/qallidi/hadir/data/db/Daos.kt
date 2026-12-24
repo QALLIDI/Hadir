@@ -29,6 +29,13 @@ interface RawSignalDao {
 
     @Query("SELECT COUNT(*) FROM raw_signal")
     suspend fun count(): Int
+
+    /** Restore only (HistoryBackup): the table is refilled in the same transaction, saved rows unchanged. */
+    @Query("DELETE FROM raw_signal")
+    suspend fun clearForRestore()
+
+    @Insert
+    suspend fun insertAll(signals: List<RawSignalEntity>)
 }
 
 @Dao
@@ -61,6 +68,25 @@ interface PresenceEventDao {
 
     @Insert
     suspend fun insertRevision(revision: PresenceEventRevisionEntity): Long
+
+    @Query("SELECT * FROM presence_event ORDER BY id")
+    suspend fun all(): List<PresenceEventEntity>
+
+    @Query("SELECT * FROM presence_event_revision ORDER BY id")
+    suspend fun allRevisions(): List<PresenceEventRevisionEntity>
+
+    /** Restore only (HistoryBackup), like [RawSignalDao.clearForRestore]. */
+    @Query("DELETE FROM presence_event")
+    suspend fun clearForRestore()
+
+    @Query("DELETE FROM presence_event_revision")
+    suspend fun clearRevisionsForRestore()
+
+    @Insert
+    suspend fun insertAll(events: List<PresenceEventEntity>)
+
+    @Insert
+    suspend fun insertAllRevisions(revisions: List<PresenceEventRevisionEntity>)
 }
 
 @Dao

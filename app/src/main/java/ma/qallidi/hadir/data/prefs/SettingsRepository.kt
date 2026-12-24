@@ -79,6 +79,8 @@ data class AppSettings(
     val hrMapping: HrColumnMapping? = null,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val style: AppStyle = AppStyle.GOLD,
+    /** Automatic copies of the history in Downloads/Hadir/history. */
+    val historyFiles: Boolean = true,
     val readerEnabled: Boolean = true,
     /** Office STid readers saved from "Find my reader". */
     val readers: List<SavedReader> = emptyList(),
@@ -155,6 +157,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val hrMapping = stringPreferencesKey("hr_mapping")
         val theme = stringPreferencesKey("theme")
         val style = stringPreferencesKey("app_style")
+        val historyFiles = booleanPreferencesKey("history_files")
         val language = stringPreferencesKey("language")
         val gameOn = booleanPreferencesKey("game_enabled")
         val dailyGoals = intPreferencesKey("daily_goals")
@@ -301,6 +304,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         context.settingsStore.edit { it[K.theme] = mode.name }
     }
 
+    suspend fun setHistoryFiles(on: Boolean) {
+        context.settingsStore.edit { it[K.historyFiles] = on }
+    }
+
     suspend fun setStyle(style: AppStyle) {
         context.settingsStore.edit { it[K.style] = style.name }
     }
@@ -427,6 +434,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             hrMapping = parseMapping(this[K.hrMapping]),
             theme = ThemeMode.entries.firstOrNull { it.name == this[K.theme] } ?: ThemeMode.SYSTEM,
             style = AppStyle.entries.firstOrNull { it.name == this[K.style] } ?: AppStyle.GOLD,
+            historyFiles = this[K.historyFiles] ?: true,
             language = AppLanguage.entries.firstOrNull { it.name == this[K.language] } ?: AppLanguage.SYSTEM,
             gameEnabled = this[K.gameOn] ?: true,
             dailyGoals = (this[K.dailyGoals] ?: 2).coerceIn(1, 2),

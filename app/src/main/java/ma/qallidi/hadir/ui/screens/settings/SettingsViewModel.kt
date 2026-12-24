@@ -70,6 +70,7 @@ class SettingsViewModel @Inject constructor(
     private val weather: WeatherRepository,
     private val readerScanner: ReaderScanner,
     private val backup: SettingsBackup,
+    private val historyFiles: ma.qallidi.hadir.evidence.HistoryFiles,
     private val positions: PositionChecker,
     private val gameRepository: ma.qallidi.hadir.data.repository.GameRepository,
 ) : ViewModel() {
@@ -117,12 +118,26 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    val historyFilesSupported = historyFiles.supported
+
+    fun setHistoryFiles(on: Boolean) = viewModelScope.launch { settings.setHistoryFiles(on) }
+
+    fun saveHistoryNow() = viewModelScope.launch {
+        message.value = try {
+            t.msgHistorySaved(historyFiles.save())
+        } catch (e: Exception) {
+            t.msgSaveFailed
+        }
+    }
+
     fun restoreSettings(uri: Uri) = viewModelScope.launch {
         message.value = try {
-            val n = backup.importFrom(uri)
+            val r = backup.importFrom(uri)
             applyReaders()
             onResume()
-            t.msgRestored(n)
+            t.msgRestored(r.settings, r.days)
+        } catch (e: ma.qallidi.hadir.domain.backup.HistoryMerge.DamagedException) {
+            t.msgBackupDamaged
         } catch (e: Exception) {
             t.msgNotSettings
         }

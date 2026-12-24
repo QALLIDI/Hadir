@@ -8,9 +8,9 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import androidx.core.content.FileProvider
-import ma.qallidi.hadir.domain.engine.Csv
 import ma.qallidi.hadir.domain.engine.DayComparison
 import ma.qallidi.hadir.domain.engine.DayPlanner
+import ma.qallidi.hadir.domain.engine.HistoryCsv
 import ma.qallidi.hadir.domain.engine.HrStatus
 import ma.qallidi.hadir.domain.model.DayRecord
 import ma.qallidi.hadir.domain.model.DayType
@@ -172,27 +172,7 @@ object ReportExporter {
     /** Two sections in one file: one line per day, then one line per entry/exit. `;` for French Excel. */
     fun csv(context: Context, r: ExportRequest, zone: ZoneId): File {
         val file = target(context, r, "csv")
-        val sb = StringBuilder("﻿")
-        fun line(vararg v: String) = sb.append(v.joinToString(";") { Csv.escape(it) }).append("\r\n")
-        line("date", "type", "first_in", "lunch_out", "lunch_in", "last_out", "inside_min", "target_min", "balance_min", "manual_events", "missing_exit", "holiday")
-        r.days.forEach { d ->
-            line(
-                d.date.toString(), d.plan.type.name, t(d.firstIn, ""), t(d.lunchOut, ""), t(d.lunchIn, ""), t(d.lastOut, ""),
-                d.insideMinutes.toString(), d.plan.targetMinutes.toString(), d.balanceMinutes.toString(),
-                d.manualEvents.toString(), d.missingExit.toString(), d.plan.holidayName.orEmpty(),
-            )
-        }
-        sb.append("\r\n")
-        line("date", "time", "direction", "badge_time", "sources", "manual", "reason")
-        r.events.sortedBy { it.at }.forEach { e ->
-            val z = e.at.atZone(zone)
-            line(
-                z.toLocalDate().toString(), z.toLocalTime().withNano(0).toString(), e.direction.name,
-                e.badgeAt?.atZone(zone)?.toLocalTime()?.withNano(0)?.toString().orEmpty(),
-                e.sources.joinToString("+") { it.name }, e.manual.toString(), e.reason.orEmpty(),
-            )
-        }
-        file.writeText(sb.toString(), Charsets.UTF_8)
+        file.writeText(HistoryCsv.days(r.days, r.events, zone), Charsets.UTF_8)
         return file
     }
 

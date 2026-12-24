@@ -39,6 +39,14 @@ No STid? Hadir still works with GPS and Wi-Fi, but moves are then marked "Detect
 
 To update later, install the new APK over the old one. Your data stays.
 
+### Reinstall without losing your data
+
+1. **Before uninstalling**, open **Settings › Privacy & backup** and tap **Save a copy now**. Hadir also keeps an automatic copy in `Downloads/Hadir/hadir-backup.json` (Android 10 or newer).
+2. Reinstall Hadir. In **Settings**, tap **Reinstalled Hadir?**, then **Restore from a file**, and pick the backup.
+3. Go through the **Setup** list again: Android always asks for permissions again after a reinstall.
+
+This brings back your settings, history, badge evidence and calendar. The profile photo and an imported HR report have to be added again.
+
 ## Set it up (about 10 minutes)
 
 Do steps 1 and 2 anywhere, and steps 3 to 5 at the office.
@@ -106,7 +114,8 @@ Under **Appearance**, choose the language, a theme (Gold, Velvet, Violet or Azur
 - The internet is used only for the weather, which sends your office position rounded to about 1 km to Open-Meteo.
 - Hadir never stores the card number shown by STid.
 - If Google backup is on for your phone, Android can include Hadir's data in it.
-- Settings are also copied to `Downloads/Hadir/hadir-settings.json`, so you can restore them after a reinstall.
+- Your history is also saved as Excel files in `Downloads/Hadir/history`: one per month, and `hadir-months.csv` with a line per month (Android 10 or newer). The fingerprint lock doesn't protect these files; you can turn them off in **Settings › Privacy & backup**.
+- The full backup in `Downloads/Hadir/hadir-backup.json` contains your times and your saved places. It is not encrypted, so be careful where you share it.
 
 **Hadir only observes.** It doesn't badge for you, and it can't open doors or send anything to the badge reader. It's a personal record, not your employer's official one.
 

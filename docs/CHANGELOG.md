@@ -2,6 +2,7 @@
 
 ## V2 (December 2026)
 
+- **V2.9** Full backup and restore (settings, history, evidence, calendar) in one file, for a reinstall. History saved by itself in `Downloads/Hadir/history`: one CSV per month and one line per month in `hadir-months.csv`.
 - **V2.8** New logo "La journée" (app icon and notification icon). README rewritten for new users.
 - **V2.7** Colour themes: Gold, Velvet, Violet, Azure, for the app and the widget. Bigger widget text, 70 % opacity.
 - **V2.6** One widget with live timers, detection health screen, tamper-evident signal log, fingerprint lock. Only STid makes a real badge; late GPS signals no longer add phantom moves; the lunch break is optional.

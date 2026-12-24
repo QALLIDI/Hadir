@@ -153,7 +153,8 @@ Rank names follow the level (e.g. 7 = "Punctual pro" / « Pro de la ponctualité
 | Scheduling | AlarmManager exact alarms; WorkManager for deferrable jobs | |
 | Widgets / tile | Glance 1.1.1; `TileService` | |
 | Weather | Open-Meteo (no key) | The only network call besides backup |
-| Backup | `SettingsBackup` (Downloads/Hadir/hadir-settings.json, type-tagged JSON) + Android backup limited by `data_extraction_rules.xml` | Survives reinstall |
+| Backup | `SettingsBackup` + `HistoryBackup` → one file, `Downloads/Hadir/hadir-backup.json` (type-tagged settings, all signals, events, revisions, calendar) + Android backup limited by `data_extraction_rules.xml` | Survives reinstall. Restore merges with the pure `HistoryMerge`: broken chains are refused, a badge without its STid signal comes back as manual |
+| History files | `HistoryFiles` → MediaStore, `Downloads/Hadir/history` (`hadir-YYYY-MM.csv`, `hadir-months.csv`), text from the pure `HistoryCsv` | Readable copy outside the app; Android 10+; setting `history_files` (default on); never read back |
 | PDF export | `android.graphics.pdf.PdfDocument` | No dependency |
 | HR import | CSV + Excel (lightweight reader); PDF later | |
 | **Fonts (v2)** | **Urbanist** (headings, numbers) + **Inter** (body) for Latin; **Cairo** for Arabic (headings and body). Bundled in `res/font`. | Offline, design fidelity |

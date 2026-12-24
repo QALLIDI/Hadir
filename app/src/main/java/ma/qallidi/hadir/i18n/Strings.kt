@@ -334,6 +334,11 @@ interface Strings {
     val saveToFile: String
     val restoreFromFile: String
     val updatesNote: String
+    val historyFilesTitle: String
+    val historyFilesAuto: String
+    val historyFilesText: String
+    val saveHistoryNow: String
+    fun msgHistorySaved(n: Int): String
     val weatherPrivacy: String
 
     // ---- Settings messages
@@ -343,7 +348,10 @@ interface Strings {
     val msgVague: String
     val msgSettingsSaved: String
     val msgSaveFailed: String
-    fun msgRestored(n: Int): String
+    fun msgRestored(n: Int, days: Int): String
+    val msgBackupDamaged: String
+    val reinstalledTitle: String
+    val reinstalledSub: String
     val msgNotSettings: String
     val msgBluetoothOff: String
     val msgNoDevice: String
