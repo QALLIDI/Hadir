@@ -7,7 +7,12 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
-enum class AlertType { LUNCH_WARNING, LUNCH_EXCEEDED, TARGET_REACHED, MISSED_BADGE }
+enum class AlertType {
+    LUNCH_WARNING, LUNCH_EXCEEDED, TARGET_REACHED, MISSED_BADGE,
+
+    /** The day closes by itself: refreshes the notification and the widget, never shows an alert. */
+    DAY_CLOSED,
+}
 
 data class PlannedAlert(val type: AlertType, val at: Instant)
 
@@ -22,7 +27,7 @@ object AlertPlanner {
         val s = DayCalculator.summarize(events, now, zone, rules)
         val out = mutableListOf<PlannedAlert>()
 
-        s.lunch?.takeIf { it.open && rules.expectLunch }?.let { lunch ->
+        openBreak(events, now, zone, rules)?.takeIf { it.open && rules.expectLunch }?.let { lunch ->
             out += PlannedAlert(AlertType.LUNCH_WARNING, lunch.start.plus(rules.lunchLimit).minus(rules.lunchWarning))
             out += PlannedAlert(AlertType.LUNCH_EXCEEDED, lunch.start.plus(rules.lunchLimit))
         }
@@ -30,6 +35,7 @@ object AlertPlanner {
             out += PlannedAlert(AlertType.TARGET_REACHED, now.plus(rules.dailyTarget.minus(s.inside)))
         }
         events.maxByOrNull { it.at }?.let { last ->
+            if (!s.isInside && !s.finished) rules.autoEndAfter?.let { out += PlannedAlert(AlertType.DAY_CLOSED, last.at.plus(it)) }
             if (!last.acknowledged) out += PlannedAlert(AlertType.MISSED_BADGE, last.at.plus(rules.missedBadgeDelay))
         }
         return out.filter { it.at.isAfter(now) }
@@ -37,13 +43,18 @@ object AlertPlanner {
 
     fun isDue(type: AlertType, events: List<PresenceEvent>, now: Instant, zone: ZoneId, rules: WorkRules = WorkRules()): Boolean {
         val s = DayCalculator.summarize(events, now, zone, rules)
-        val lunchElapsed: Duration? = s.lunch?.takeIf { it.open && rules.expectLunch }?.duration
+        val lunchElapsed: Duration? = openBreak(events, now, zone, rules)?.takeIf { it.open && rules.expectLunch }?.duration
         return when (type) {
             AlertType.LUNCH_WARNING -> lunchElapsed != null &&
                 lunchElapsed >= rules.lunchLimit.minus(rules.lunchWarning) && lunchElapsed < rules.lunchLimit
             AlertType.LUNCH_EXCEEDED -> lunchElapsed != null && lunchElapsed >= rules.lunchLimit
             AlertType.TARGET_REACHED -> !rules.dailyTarget.isZero && s.inside >= rules.dailyTarget
             AlertType.MISSED_BADGE -> events.maxByOrNull { it.at }?.let { FusionEngine.missedBadgeDue(it, now, rules) } == true
+            AlertType.DAY_CLOSED -> false
         }
     }
+
+    /** The day may already be closed when the break limit passes (both can be 30 min): the break alert still counts. */
+    private fun openBreak(events: List<PresenceEvent>, now: Instant, zone: ZoneId, rules: WorkRules) =
+        DayCalculator.summarize(events, now, zone, rules.copy(autoEndAfter = null)).lunch
 }

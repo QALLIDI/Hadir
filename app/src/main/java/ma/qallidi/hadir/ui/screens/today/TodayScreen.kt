@@ -300,7 +300,7 @@ private fun Hero(state: TodayUiState, fmt: (Instant) -> String, onResume: () -> 
         }
         s.finished -> V2Card(brush = c.hero) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                val early = state.rules.dayEnded && !s.remaining.isZero
+                val early = !s.remaining.isZero
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconDisc(Icons.Filled.CheckCircle, c.gold, c.onGold, 48)
                     Spacer(Modifier.width(14.dp))
@@ -317,8 +317,11 @@ private fun Hero(state: TodayUiState, fmt: (Instant) -> String, onResume: () -> 
                 if (early) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(t.endedNote, fontSize = 12.sp, color = c.muted, modifier = Modifier.weight(1f))
-                        OutlinedButton(onClick = onResume, shape = CircleShape, border = BorderStroke(1.dp, c.border)) {
-                            Text(t.resumeDay, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        // Undo for "Finish the day"; gone once the day has closed by itself.
+                        if (!s.autoEnded) {
+                            OutlinedButton(onClick = onResume, shape = CircleShape, border = BorderStroke(1.dp, c.border)) {
+                                Text(t.resumeDay, color = c.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
                         }
                     }
                 }

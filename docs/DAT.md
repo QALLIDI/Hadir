@@ -93,6 +93,7 @@ Sub-screens have a "Back" link and no bottom bar: Badge & detection, Privacy & b
 | One badge, two witnesses | The reader (Bluetooth) and STid's success screen within 120 s are the same badge: the first one gives the move and its time, the second is kept as evidence only (`DoubleBadge`). Doubles stored today are repaired at start, with an audit revision |
 | Late signal | A GPS/Wi-Fi signal older than the last move never adds or cancels one; within 5 min and the same direction, it only adds its source |
 | Missed-badge alert | 2 min after a detected-only move (1–10 min) |
+| **Day closes by itself** | Outside for 30 min with no new entry (`autoEndAfter`): the day closes at the last exit, and "Resume the day" disappears. Any new entry reopens it, so a longer break is still counted in full. Derived on read, never stored. The break-limit alert still fires |
 | **Finish the day (v2)** | When outside, with events today and the target not reached, the user can end the day. The timer stops and time after the last exit is no longer "outside". The day shows "Day ended early" with the missing time. **Resume the day** undoes it, and any new entry (badge or manual) reopens the day automatically. |
 | Day finished (automatic) | Outside after reaching the target: the day is over, no timer |
 | Geofence radius | 150 m, centred on the saved desk |
@@ -211,7 +212,7 @@ flowchart LR
    - Merges and badge-time moves are saved to the row (`at_utc`, `badge_at_utc`, `sources`).
 3. `PositionChecker`, about 45 s after a badge, takes one fix and compares it to the desk and door. It confirms the event, corrects its direction, or deletes it as a walk-past, always with a revision row. It never overrules an event backed by GPS or Wi-Fi.
 4. `AlertPlanner` reschedules the lunch warning and lunch-exceeded alerts, the target reached, and the missed badge.
-5. `DayCalculator` computes the day on read: inside, outside, lunch, remaining, done-at, `finished`. A day is finished when outside **and** (target reached **or** `rules.dayEnded`).
+5. `DayCalculator` computes the day on read: inside, outside, lunch, remaining, done-at, `finished`. A day is finished when outside **and** (target reached **or** `rules.dayEnded` **or** outside for `autoEndAfter`, 30 min).
 6. **(v2)** `GameEngine` computes goals, XP, level, streaks and trophies on read, from days and events.
 
 ### 4.2 Time handling

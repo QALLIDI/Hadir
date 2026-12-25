@@ -35,6 +35,17 @@ class AlertPlannerTest {
         assertFalse(AlertType.TARGET_REACHED in p)
     }
 
+    @Test fun `the day closes 30 min after the exit, and a 30 min break limit still alerts`() {
+        val out = listOf(ev(Direction.IN, "08:45"), ev(Direction.OUT, "12:30"))
+        val rules = ma.qallidi.hadir.domain.model.WorkRules(lunchLimit = java.time.Duration.ofMinutes(30))
+        val p = AlertPlanner.plan(out, at("12:31"), zone, rules).associate { it.type to it.at }
+        assertEquals(at("13:00"), p[AlertType.DAY_CLOSED])
+        assertEquals(at("13:00"), p[AlertType.LUNCH_EXCEEDED])
+        assertTrue(AlertPlanner.isDue(AlertType.LUNCH_EXCEEDED, out, at("13:00"), zone, rules))
+        assertFalse(AlertType.DAY_CLOSED in planAt(out, "13:05"))
+        assertFalse(AlertType.DAY_CLOSED in planAt(out + ev(Direction.IN, "12:50"), "12:55"))
+    }
+
     @Test fun `exit without badge plans the missed badge alert`() {
         val p = planAt(listOf(ev(Direction.IN, "08:45"), ev(Direction.OUT, "12:36", badged = false)), "12:36")
         assertEquals(at("12:38"), p[AlertType.MISSED_BADGE])

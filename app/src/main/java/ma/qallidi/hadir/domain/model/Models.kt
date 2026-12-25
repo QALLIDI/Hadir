@@ -50,6 +50,8 @@ data class WorkRules(
     val endedDays: Set<LocalDate> = emptySet(),
     /** This day was ended early: once outside, the day is finished whatever the hours. */
     val dayEnded: Boolean = false,
+    /** Outside this long with no new entry: the day closes by itself. Null = never. */
+    val autoEndAfter: Duration? = Duration.ofMinutes(30),
 )
 
 /** A real badge: STid itself saw it (the reader over BLE, or its success screen). GPS, Wi-Fi and a manual "I badged" never count. */
@@ -72,4 +74,6 @@ data class DaySummary(
     val doneAt: Instant?,
     /** Left after reaching the target, or ended early with "Finish the day": no timer runs and outside time stops counting. */
     val finished: Boolean = false,
+    /** Closed by itself after [WorkRules.autoEndAfter] outside: only a new entry reopens it, there is nothing to resume. */
+    val autoEnded: Boolean = false,
 )

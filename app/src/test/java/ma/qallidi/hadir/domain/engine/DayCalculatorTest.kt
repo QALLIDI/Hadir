@@ -36,11 +36,32 @@ class DayCalculatorTest {
         assertNull(s.doneAt)
     }
 
+    @Test fun `30 min outside without a new entry closes the day, coming back reopens it`() {
+        val out = listOf(ev(Direction.IN, "08:45"), ev(Direction.OUT, "12:36"))
+        assertFalse(DayCalculator.summarize(out, at("13:05"), zone).finished)
+        val closed = DayCalculator.summarize(out, at("13:06"), zone)
+        assertTrue(closed.finished && closed.autoEnded)
+        assertEquals(Duration.ZERO, closed.outside)
+        assertEquals(Duration.ofMinutes(480 - 231), closed.remaining)
+        // A long break is counted in full once back.
+        val back = DayCalculator.summarize(out + ev(Direction.IN, "13:28"), at("13:30"), zone)
+        assertFalse(back.finished || back.autoEnded)
+        assertEquals(Duration.ofMinutes(52), back.lunch!!.duration)
+    }
+
+    @Test fun `a day finished by hand can be resumed until it closes by itself`() {
+        val out = listOf(ev(Direction.IN, "08:45"), ev(Direction.OUT, "16:00"))
+        val rules = ma.qallidi.hadir.domain.model.WorkRules(dayEnded = true)
+        val s = DayCalculator.summarize(out, at("16:10"), zone, rules)
+        assertTrue(s.finished && !s.autoEnded)
+        assertTrue(DayCalculator.summarize(out, at("16:30"), zone, rules).autoEnded)
+    }
+
     @Test fun `leaving before the target is not finished and keeps counting outside`() {
         val early = listOf(ev(Direction.IN, "08:45"), ev(Direction.OUT, "12:36"), ev(Direction.IN, "13:28"), ev(Direction.OUT, "16:00"))
-        val s = DayCalculator.summarize(early, at("17:00"), zone)
+        val s = DayCalculator.summarize(early, at("16:20"), zone)
         assertFalse(s.finished)
-        assertEquals(Duration.ofMinutes(52 + 60), s.outside)
+        assertEquals(Duration.ofMinutes(52 + 20), s.outside)
     }
 
     @Test fun `finish the day ends it before the target`() {

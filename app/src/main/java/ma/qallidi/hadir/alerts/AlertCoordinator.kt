@@ -111,6 +111,7 @@ class AlertCoordinator @Inject constructor(
                 AlertType.LUNCH_EXCEEDED -> t.lunchOutText((lunch ?: rules.lunchLimit).toMinutes().toInt())
                 AlertType.TARGET_REACHED -> t.targetText(Formats.hm(t.lang, summary.inside.toMinutes().toInt()))
                 AlertType.MISSED_BADGE -> t.missedText
+                AlertType.DAY_CLOSED -> t.endedNote
             }
             notifier.alert(type, text, t)
         }
@@ -121,5 +122,6 @@ class AlertCoordinator @Inject constructor(
         AlertType.LUNCH_WARNING, AlertType.LUNCH_EXCEEDED -> alertLunch
         AlertType.TARGET_REACHED -> alertTarget
         AlertType.MISSED_BADGE -> alertMissedBadge
+        AlertType.DAY_CLOSED -> true
     }
 }

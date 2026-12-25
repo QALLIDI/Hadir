@@ -33,7 +33,7 @@ The APK for the phone comes from GitHub Actions: Actions tab → latest run → 
 7. **No new dependency** without adding it to the version catalog **and** to the DAT's "Technical choices" table with the reason.
 8. Keep the DAT in sync: if you change architecture, the data model or a rule, update `docs/DAT.md` in the same change.
 9. **The reader badge is the real time.** GPS, Wi-Fi and the position check only detect an entry or exit; when a badge joins a detected-only event (within `badgeConfirmWindow`), the event takes the badge time. A detected-only event is always shown as "Detected · not a badge".
-10. **Finish the day** ends a day before the target once outside (`ended_days` → `WorkRules.dayEnded`); any new entry reopens it.
+10. **Finish the day** ends a day before the target once outside (`ended_days` → `WorkRules.dayEnded`); any new entry reopens it. Outside for 30 min with no new entry, the day closes by itself (`WorkRules.autoEndAfter`, derived, never stored) and Resume is hidden.
 11. **Gamification never rewards overtime or manual events.** Game values (XP, levels, streaks, trophies) are derived by the pure `GameEngine` from events and day plans; never stored, never editable (DAT §2.4).
 12. **Three languages, RTL.** EN / FR / AR from the Kotlin tables in `i18n/` (`Strings` + `StringsEn/Fr/Ar`); add a text = add a member and its three translations. Use `start`/`end`, never `left`/`right`; Western digits and 24 h everywhere; Moroccan Arabic month names; Arabic plurals through `Formats.arCount`. Wording comes from the canvas microcopy table.
 

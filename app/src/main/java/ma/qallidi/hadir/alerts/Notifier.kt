@@ -93,6 +93,7 @@ class Notifier @Inject constructor(
             AlertType.LUNCH_EXCEEDED -> t.lunchPassed
             AlertType.TARGET_REACHED -> t.targetReached
             AlertType.MISSED_BADGE -> t.didYouBadge
+            AlertType.DAY_CLOSED -> t.dayFinished
         }
         val b = base(type.channel(), title, text)
             .setAutoCancel(true)
@@ -110,6 +111,7 @@ class Notifier @Inject constructor(
         AlertType.LUNCH_WARNING, AlertType.LUNCH_EXCEEDED -> CH_LUNCH
         AlertType.TARGET_REACHED -> CH_TARGET
         AlertType.MISSED_BADGE -> CH_MISSED
+        AlertType.DAY_CLOSED -> CH_TRACKING
     }
 
     fun cancelAlert(type: AlertType) = manager.cancel(ID_ALERT_BASE + type.ordinal)
