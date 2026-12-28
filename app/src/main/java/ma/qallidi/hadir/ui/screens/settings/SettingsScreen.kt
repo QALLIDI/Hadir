@@ -865,7 +865,7 @@ private fun StidCard(state: SettingsUiState, vm: SettingsViewModel) {
                                     e.verdict.label(t),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (e.verdict.isBadge || e.verdict == StidVerdict.INFO) c.insideText else c.outsideText,
+                                    color = if (e.verdict.isBadge || e.verdict == StidVerdict.INFO || e.verdict == StidVerdict.AT_READER) c.insideText else c.outsideText,
                                 )
                             }
                             Text(e.notice.title.ifBlank { "STid" }, fontSize = 13.sp, color = c.ink, maxLines = 1)
@@ -891,6 +891,7 @@ private fun StidVerdict.label(t: ma.qallidi.hadir.i18n.Strings) = when (this) {
     StidVerdict.DUPLICATE -> t.verdictDuplicate
     StidVerdict.NO_MATCH -> t.verdictNoMatch
     StidVerdict.INFO -> t.verdictPosition
+    StidVerdict.AT_READER -> t.verdictAtReader
 }
 
 

@@ -104,7 +104,8 @@ Under **Appearance**, choose the language, a theme (Gold, Velvet, Violet or Azur
 | Nothing is detected | **Settings › Detection health** shows what is blocked, with a **Fix** button |
 | It stops after a few hours | Remove battery limits for Hadir. On Honor, Xiaomi, Oppo or Samsung, also allow auto-start |
 | Badges are missed | In **Badge & detection**, move the reader sensitivity towards −90 |
-| Walking past the reader counts as a badge | Move the sensitivity towards −50, and save the desk and door positions |
+| A move says "badge not confirmed" | Hadir saw the reader but not STid's success screen. Check that its accessibility service is on, and leave the success screen open for 2 seconds |
+| Walking past the reader counts as a move | Move the sensitivity towards −50, and save the desk and door positions |
 | The café next door counts as the office | Make the workplace radius smaller |
 | The widget looks old | Open Hadir once, or remove the widget and add it again |
 

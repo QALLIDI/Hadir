@@ -177,7 +177,7 @@ class PresenceRepository @Inject constructor(
      */
     suspend fun applyPositionDirection(badgeAt: Instant, dir: Direction): String = db.withTransaction {
         val rows = events.getDay(dayOf(badgeAt).toString())
-        val idx = rows.indexOfLast { it.badgeAtUtc == badgeAt.toEpochMilli() }
+        val idx = rows.indexOfLast { !it.isManual && it.atUtc == badgeAt.toEpochMilli() }
         if (idx < 0) return@withTransaction "no event to check"
         val row = rows[idx]
         val label = if (dir == Direction.IN) "entry" else "exit"

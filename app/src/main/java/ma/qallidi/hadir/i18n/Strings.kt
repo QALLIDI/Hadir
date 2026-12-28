@@ -90,6 +90,9 @@ interface Strings {
     val eventBadge: String
     val eventDetected: String
     val eventConfirmed: String
+    val eventAtReader: String
+    val srcReader: String
+    val verdictAtReader: String
     val eventManual: String
     val srcGps: String
     val srcWifi: String

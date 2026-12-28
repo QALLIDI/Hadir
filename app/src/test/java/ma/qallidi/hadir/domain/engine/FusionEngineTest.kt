@@ -5,6 +5,9 @@ import ma.qallidi.hadir.domain.model.PresenceEvent
 import ma.qallidi.hadir.domain.model.Signal
 import ma.qallidi.hadir.domain.model.SignalKind
 import ma.qallidi.hadir.domain.model.SignalSource
+import ma.qallidi.hadir.domain.model.acknowledged
+import ma.qallidi.hadir.domain.model.realBadge
+import ma.qallidi.hadir.domain.model.unconfirmedAtReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -36,7 +39,38 @@ class FusionEngineTest {
     private fun gpsIn(t: String) = Signal(SignalSource.GEOFENCE, SignalKind.ENTER, at(t))
     private fun gpsOut(t: String) = Signal(SignalSource.GEOFENCE, SignalKind.EXIT, at(t))
     private fun badge(t: String) = Signal(SignalSource.STID, SignalKind.BADGE, at(t))
+    private fun reader(t: String) = Signal(SignalSource.READER, SignalKind.BADGE, at(t))
     private fun wifiIn(t: String) = Signal(SignalSource.WIFI, SignalKind.ENTER, at(t))
+
+    @Test fun `28-12, the success screen replaces the reader time and confirms the badge`() {
+        val e = replay(badge("07:47"), reader("16:23"), badge("16:24"))
+        assertEquals(listOf(Direction.IN, Direction.OUT), e.map { it.direction })
+        assertEquals(at("16:24"), e[1].at)
+        assertEquals(at("16:24"), e[1].badgeAt)
+        assertTrue(e[1].realBadge)
+        assertEquals(setOf(SignalSource.READER, SignalSource.STID), e[1].sources)
+    }
+
+    @Test fun `the reader alone makes the move but not a badge`() {
+        val e = replay(gpsIn("07:40"), reader("07:47"), reader("12:49"), reader("12:59"), gpsIn("13:01"))
+        assertEquals(listOf(Direction.IN, Direction.OUT, Direction.IN), e.map { it.direction })
+        assertEquals(listOf(at("07:47"), at("12:49"), at("12:59")), e.map { it.at })
+        assertTrue(e.all { it.badgeAt == null && !it.realBadge && it.unconfirmedAtReader && it.acknowledged })
+    }
+
+    @Test fun `a badge ten minutes after a reader-only exit is the return, not its confirmation`() {
+        val e = replay(badge("08:00"), reader("12:49"), badge("12:59"))
+        assertEquals(listOf(Direction.IN, Direction.OUT, Direction.IN), e.map { it.direction })
+        assertEquals(at("12:49"), e[1].at)
+        assertFalse(e[1].realBadge)
+    }
+
+    @Test fun `the reader just after the screen moves nothing`() {
+        val e = replay(badge("08:00"), reader("08:01"), badge("12:49"), reader("12:50"), reader("12:59"))
+        assertEquals(listOf(Direction.IN, Direction.OUT, Direction.IN), e.map { it.direction })
+        assertEquals(listOf(at("08:00"), at("12:49"), at("12:59")), e.map { it.at })
+        assertEquals(listOf(true, true, false), e.map { it.realBadge })
+    }
 
     @Test fun `badge after geofence entry is attached to it`() {
         val e = replay(gpsIn("08:45"), badge("08:46"))

@@ -7,7 +7,16 @@ import java.time.LocalTime
 
 enum class Direction { IN, OUT }
 
-enum class SignalSource { GEOFENCE, WIFI, STID, MANUAL }
+enum class SignalSource {
+    GEOFENCE, WIFI,
+
+    /** STid itself said the badge worked (its success screen). Before V2.10 a pass at the reader was stored as this too. */
+    STID,
+    MANUAL,
+
+    /** The phone was right next to the badge reader (Bluetooth): probably a badge, not proof of one. */
+    READER,
+}
 
 enum class SignalKind { ENTER, EXIT, BADGE }
 
@@ -54,11 +63,14 @@ data class WorkRules(
     val autoEndAfter: Duration? = Duration.ofMinutes(30),
 )
 
-/** A real badge: STid itself saw it (the reader over BLE, or its success screen). GPS, Wi-Fi and a manual "I badged" never count. */
+/** A real badge: STid's success screen was seen. Being near the reader, GPS, Wi-Fi and a manual "I badged" never count. */
 val PresenceEvent.realBadge: Boolean get() = SignalSource.STID in sources
 
-/** Backed by a real badge, or acknowledged by me (a hand-added event, or "I badged" on the alert): don't nag, don't treat as drift. */
-val PresenceEvent.acknowledged: Boolean get() = realBadge || manual || SignalSource.MANUAL in sources
+/** Next to the reader, but STid's success screen was not seen. */
+val PresenceEvent.unconfirmedAtReader: Boolean get() = SignalSource.READER in sources && !realBadge
+
+/** Backed by a badge or the reader, or by me (a hand-added event, or "I badged" on the alert): don't nag, don't treat as drift. */
+val PresenceEvent.acknowledged: Boolean get() = realBadge || SignalSource.READER in sources || manual || SignalSource.MANUAL in sources
 
 data class Interval(val start: Instant, val end: Instant, val open: Boolean) {
     val duration: Duration get() = Duration.between(start, end)

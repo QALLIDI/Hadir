@@ -7,6 +7,7 @@ import ma.qallidi.hadir.domain.engine.FusionChange
 import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.Signal
 import ma.qallidi.hadir.domain.model.SignalKind
+import ma.qallidi.hadir.domain.model.acknowledged
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,16 +27,20 @@ class SignalRecorder @Inject constructor(
         // Back in after "Finish the day" reopens the day — but only on a real return (a badge, or a
         // manual entry), never on a GPS/Wi-Fi blip, so lingering near the office can't resurrect a finished day.
         val realReturn = when (change) {
-            is FusionChange.Added -> change.event.direction == Direction.IN && (change.event.badgeAt != null || change.event.manual)
-            is FusionChange.Merged -> change.after.direction == Direction.IN && change.before.badgeAt == null && change.after.badgeAt != null
+            is FusionChange.Added -> change.event.direction == Direction.IN && change.event.acknowledged
+            is FusionChange.Merged -> change.after.direction == Direction.IN && !change.before.acknowledged && change.after.acknowledged
             else -> false
         }
         if (realReturn) reopen(repo.dayOf(signal.at))
         alerts.refresh(change)
         // Badge at the reader: ~45 s later, where the phone went tells entry from exit (desk vs door).
-        if (signal.kind == SignalKind.BADGE && s.places.canTellDirection &&
-            (change is FusionChange.Added || change is FusionChange.Merged)
-        ) {
+        // Only for the time the event now has: a second witness that moved nothing must not replace the check.
+        val timed = when (change) {
+            is FusionChange.Added -> change.event.at
+            is FusionChange.Merged -> change.after.at
+            else -> null
+        }
+        if (signal.kind == SignalKind.BADGE && s.places.canTellDirection && timed == signal.at) {
             positions.schedule(signal.at)
         }
         return change

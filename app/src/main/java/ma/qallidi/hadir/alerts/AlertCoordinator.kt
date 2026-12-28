@@ -16,6 +16,7 @@ import ma.qallidi.hadir.domain.engine.DurationFormatter
 import ma.qallidi.hadir.domain.engine.FusionChange
 import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.PresenceEvent
+import ma.qallidi.hadir.domain.model.acknowledged
 import ma.qallidi.hadir.domain.game.GameEngine
 import ma.qallidi.hadir.domain.game.Celebrations
 import ma.qallidi.hadir.i18n.Formats
@@ -80,10 +81,10 @@ class AlertCoordinator @Inject constructor(
                 else -> Unit
             }
         }
-        if (events.lastOrNull()?.badgeAt != null && change == null) {
+        if (events.lastOrNull()?.acknowledged == true && change == null) {
             notifier.cancelAlert(AlertType.MISSED_BADGE)
             notifier.cancelMove()
-        } else if (events.lastOrNull()?.badgeAt != null) {
+        } else if (events.lastOrNull()?.acknowledged == true) {
             notifier.cancelAlert(AlertType.MISSED_BADGE)
         }
 

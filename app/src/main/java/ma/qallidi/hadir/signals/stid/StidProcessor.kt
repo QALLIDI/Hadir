@@ -33,19 +33,16 @@ class StidProcessor @Inject constructor(
         val s = settings.current()
         if (!s.stidEnabled) return@withLock
         val recent = log.current()
-        val lastBadgeAt = recent.firstOrNull { it.verdict.isBadge }?.notice?.at
+        // The reader's own entries don't count: this screen is what confirms them.
+        val lastBadgeAt = recent.firstOrNull { it.verdict.isBadge && it.notice.packageName != StidLog.READER }?.notice?.at
         val duplicate = lastBadgeAt != null && java.time.Duration.between(lastBadgeAt, at).abs().seconds < 20
-        val seenByReader = log.alreadySeen(StidLog.SCREEN, at)
         // Reader name only; the card number shown on screen is never stored.
         val notice = StidNotice(s.stidRules().packageName, "screen", "STid screen", line, false, at)
-        log.add(StidLogEntry(notice, if (duplicate || seenByReader) StidVerdict.DUPLICATE else StidVerdict.BADGE))
+        log.add(StidLogEntry(notice, if (duplicate) StidVerdict.DUPLICATE else StidVerdict.BADGE))
         val signal = Signal(SignalSource.STID, SignalKind.BADGE, at)
         val payload = JSONObject().put("via", StidLog.SCREEN).put("text", line).toString()
-        when {
-            // The reader already recorded this badge: STid's message is kept as extra evidence, not as another move.
-            seenByReader -> recorder.evidence(signal, payload)
-            !duplicate -> recorder.record(signal, payload)
-        }
+        // If the reader saw this pass first, the event takes this time and becomes a real badge (FusionEngine).
+        if (!duplicate) recorder.record(signal, payload)
     }
 
     /**

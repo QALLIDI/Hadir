@@ -86,6 +86,7 @@ import ma.qallidi.hadir.domain.model.DayType
 import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.PresenceEvent
 import ma.qallidi.hadir.domain.model.realBadge
+import ma.qallidi.hadir.domain.model.unconfirmedAtReader
 import ma.qallidi.hadir.domain.model.acknowledged
 import ma.qallidi.hadir.domain.model.SignalKind
 import ma.qallidi.hadir.domain.model.SignalSource
@@ -533,6 +534,7 @@ private fun MoveRow(e: PresenceEvent, fmt: (Instant) -> String, last: Boolean) {
                 e.manual -> t.eventManual + (e.reason?.let { " · $it" } ?: "")
                 badged -> t.eventBadge
                 !e.acknowledged -> t.eventDetected
+                e.unconfirmedAtReader && SignalSource.MANUAL !in e.sources -> t.eventAtReader
                 else -> t.eventConfirmed
             }
             Text(sub, fontSize = 13.sp, color = if (e.acknowledged) c.ink2 else c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -548,6 +550,7 @@ private fun SignalSource.label(t: Strings) = when (this) {
     SignalSource.WIFI -> t.srcWifi
     SignalSource.STID -> t.srcBadge
     SignalSource.MANUAL -> t.srcManual
+    SignalSource.READER -> t.srcReader
 }
 
 @Composable
@@ -659,6 +662,7 @@ private fun TestSignals(onEvent: (TodayEvent) -> Unit) {
                     "Enter (GPS)" to TodayEvent.TestSignal(SignalSource.GEOFENCE, SignalKind.ENTER),
                     "Exit (GPS)" to TodayEvent.TestSignal(SignalSource.GEOFENCE, SignalKind.EXIT),
                     "Badge" to TodayEvent.TestSignal(SignalSource.STID, SignalKind.BADGE),
+                    "Reader" to TodayEvent.TestSignal(SignalSource.READER, SignalKind.BADGE),
                     "Wi-Fi on" to TodayEvent.TestSignal(SignalSource.WIFI, SignalKind.ENTER),
                 ).forEach { (label, ev) ->
                     OutlinedButton(onClick = { onEvent(ev) }, border = BorderStroke(1.dp, c.border)) { Text(label, color = c.ink) }

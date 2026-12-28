@@ -20,7 +20,7 @@ import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Turns reader sightings into badges, one at a time. */
+/** Turns reader sightings into passes at the reader, one at a time. */
 @Singleton
 class ReaderProcessor @Inject constructor(
     private val settings: SettingsRepository,
@@ -38,15 +38,15 @@ class ReaderProcessor @Inject constructor(
         if (!restored) {
             // A fresh process: start from the last badge we logged so one pass is never counted twice.
             restored = true
-            val last = log.current().firstOrNull { it.notice.packageName == SOURCE && it.verdict.isBadge }?.notice?.at
+            val last = log.current().firstOrNull { it.notice.packageName == SOURCE }?.notice?.at
             state = ReaderState(near = last != null, lastStrongAt = last, lastBadgeAt = last)
         }
         val (next, badge) = ReaderProximity.onSample(state, rssi, at, ReaderRules(thresholdDbm = s.readerThresholdDbm))
         state = next
         if (!badge) return@withLock
 
-        // The reader is the badge: it records the entry/exit by itself (GPS/Wi-Fi only add to it).
-        val signal = Signal(SignalSource.STID, SignalKind.BADGE, at)
+        // Next to the reader: records the entry/exit by itself, but only STid's screen makes it a real badge.
+        val signal = Signal(SignalSource.READER, SignalKind.BADGE, at)
         val payload = JSONObject().put("via", StidLog.READER).put("rssi", rssi).put("reader", reader.name).toString()
         val title = "Reader ${reader.name.ifBlank { address.takeLast(5) }}"
         // STid's screen already recorded this badge: extra evidence, not another move.
@@ -64,7 +64,7 @@ class ReaderProcessor @Inject constructor(
         log.add(
             StidLogEntry(
                 StidNotice(SOURCE, address, title, "$rssi dBm · $what", false, at),
-                StidVerdict.BADGE,
+                StidVerdict.AT_READER,
             ),
         )
     }
