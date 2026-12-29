@@ -58,6 +58,18 @@ object FusionEngine {
             return FusionChange.Merged(last, last.copy(sources = last.sources + signal.source))
         }
 
+        // I just added this move by hand and the badge comes with it: same move, my direction, the badge's time.
+        if (isBadge && last != null && last.manual && !last.realBadge &&
+            Duration.between(last.at, signal.at).abs() <= rules.mergeWindow &&
+            (!late || previous == null || previous.at.isBefore(signal.at))
+        ) {
+            val sources = last.sources + signal.source
+            return FusionChange.Merged(
+                last,
+                if (stid) last.copy(at = signal.at, badgeAt = signal.at, sources = sources, manual = false) else last.copy(sources = sources),
+            )
+        }
+
         val confirmsDetected = isBadge && last != null && !last.realBadge && !last.manual &&
             if (last.sources == setOf(SignalSource.READER)) {
                 // Later than that, it's the next pass at the reader: a new move.

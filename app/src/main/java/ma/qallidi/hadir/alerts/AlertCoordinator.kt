@@ -14,6 +14,8 @@ import ma.qallidi.hadir.domain.engine.AlertType
 import ma.qallidi.hadir.domain.engine.DayCalculator
 import ma.qallidi.hadir.domain.engine.DurationFormatter
 import ma.qallidi.hadir.domain.engine.FusionChange
+import ma.qallidi.hadir.domain.health.DetectionHealth
+import ma.qallidi.hadir.signals.Permissions
 import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.PresenceEvent
 import ma.qallidi.hadir.domain.model.acknowledged
@@ -89,6 +91,12 @@ class AlertCoordinator @Inject constructor(
         }
 
         val rules = calendar.rulesFor(repo.dayOf(now))
+        // On a work day, say so at once: every badge made meanwhile is lost.
+        if (s.stidEnabled && s.workplace != null && !rules.dailyTarget.isZero && !Permissions.status(context).stidScreen) {
+            t.hIssue(DetectionHealth.Issue.STID_OFF).let { (title, text) -> notifier.stidOff(title, text) }
+        } else {
+            notifier.cancelStidOff()
+        }
         val last = events.lastOrNull()
         val finished = DayCalculator.summarize(events, now, zone, rules).finished
         // No running timer once the day is done (left after reaching the target).

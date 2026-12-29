@@ -10,6 +10,7 @@ import ma.qallidi.hadir.data.db.RawSignalEntity
 import ma.qallidi.hadir.domain.engine.DoubleBadge
 import ma.qallidi.hadir.domain.engine.FusionChange
 import ma.qallidi.hadir.domain.engine.FusionEngine
+import ma.qallidi.hadir.domain.engine.ManualMatch
 import ma.qallidi.hadir.domain.evidence.IntegrityChain
 import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.PresenceEvent
@@ -78,6 +79,7 @@ class PresenceRepository @Inject constructor(
                         atUtc = change.after.at.toEpochMilli(),
                         badgeAtUtc = change.after.badgeAt?.toEpochMilli(),
                         sources = change.after.sources.joinToString(",") { it.name },
+                        isManual = change.after.manual,
                         updatedAt = now,
                     ),
                 )
@@ -92,6 +94,7 @@ class PresenceRepository @Inject constructor(
     suspend fun cleanDay(day: LocalDate) = db.withTransaction {
         repairDoubles(day, clock.millis())
         repairPasses(day, clock.millis())
+        matchManual(day, clock.millis())
         dropRedundant(day.toString(), clock.millis())
     }
 
@@ -105,6 +108,39 @@ class PresenceRepository @Inject constructor(
         }.toMap()
         val rows = events.getDay(day.toString())
         apply(DoubleBadge.repair(rows.map { it.toDomain() }, via), rows, now, "Same badge seen by the reader and by STid's screen")
+    }
+
+    private suspend fun matchManual(day: LocalDate, now: Long) {
+        val rows = events.getDay(day.toString())
+        apply(ManualMatch.repair(rows.map { it.toDomain() }), rows, now, "Same move as the badge next to it")
+    }
+
+    /** "It was an entry / an exit": turns a move round. MANUAL joins its sources, so exports show it was corrected. */
+    suspend fun flip(id: Long, day: LocalDate) = db.withTransaction {
+        val row = events.getDay(day.toString()).firstOrNull { it.id == id } ?: return@withTransaction
+        val now = clock.millis()
+        val turned = if (row.direction == Direction.IN.name) Direction.OUT.name else Direction.IN.name
+        val sources = (row.sources.split(',').filter { it.isNotBlank() } + SignalSource.MANUAL.name).distinct().joinToString(",")
+        events.update(row.copy(direction = turned, sources = sources, updatedAt = now))
+        events.insertRevision(
+            PresenceEventRevisionEntity(
+                eventId = row.id, oldJson = "{\"direction\":\"${row.direction}\",\"sources\":\"${row.sources}\"}",
+                newJson = "{\"direction\":\"$turned\",\"sources\":\"$sources\"}", changedAt = now, reason = "Direction corrected by me",
+            ),
+        )
+    }
+
+    /** Removes a wrong move. A badge STid confirmed stays; the raw signals and an audit revision are always kept. */
+    suspend fun remove(id: Long, day: LocalDate) = db.withTransaction {
+        val row = events.getDay(day.toString()).firstOrNull { it.id == id } ?: return@withTransaction
+        if (SignalSource.STID.name in row.sources.split(',')) return@withTransaction
+        events.delete(row)
+        events.insertRevision(
+            PresenceEventRevisionEntity(
+                eventId = row.id, oldJson = "{\"direction\":\"${row.direction}\",\"atUtc\":${row.atUtc},\"sources\":\"${row.sources}\"}",
+                newJson = "{\"deleted\":true}", changedAt = clock.millis(), reason = "Removed by me",
+            ),
+        )
     }
 
     /** Reader passes V2.10 stored as moves while STid's screen was being read. Those kept on purpose say "stid_off". */
@@ -198,6 +234,7 @@ class PresenceRepository @Inject constructor(
         val row = rows[idx]
         val label = if (dir == Direction.IN) "entry" else "exit"
         if (row.direction == dir.name) return@withTransaction "$label confirmed by position"
+        if (SignalSource.MANUAL.name in row.sources.split(',')) return@withTransaction "kept (direction set by hand)"
         // GPS or Wi-Fi saw the same move as the badge: two signals agree, a single indoor fix doesn't overrule them.
         if (row.sources.split(',').any { it == SignalSource.GEOFENCE.name || it == SignalSource.WIFI.name }) {
             return@withTransaction "kept (GPS agrees with the badge)"
@@ -282,6 +319,7 @@ class PresenceRepository @Inject constructor(
                 reason = reason,
             ),
         )
+        matchManual(dayOf(at), now)
     }
 }
 

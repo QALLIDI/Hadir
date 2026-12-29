@@ -5,6 +5,7 @@ import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.data.repository.PresenceRepository
 import ma.qallidi.hadir.domain.engine.FusionChange
 import ma.qallidi.hadir.domain.model.Direction
+import ma.qallidi.hadir.domain.model.PresenceEvent
 import ma.qallidi.hadir.domain.model.Signal
 import ma.qallidi.hadir.domain.model.SignalKind
 import ma.qallidi.hadir.domain.model.acknowledged
@@ -54,6 +55,17 @@ class SignalRecorder @Inject constructor(
     suspend fun addManual(direction: Direction, at: Instant, reason: String, note: String?) {
         repo.addManual(direction, at, reason, note)
         if (direction == Direction.IN) reopen(repo.dayOf(at))
+        alerts.refresh(null)
+    }
+
+    suspend fun flip(event: PresenceEvent) {
+        repo.flip(event.id, repo.dayOf(event.at))
+        if (event.direction == Direction.OUT) reopen(repo.dayOf(event.at))
+        alerts.refresh(null)
+    }
+
+    suspend fun remove(event: PresenceEvent) {
+        repo.remove(event.id, repo.dayOf(event.at))
         alerts.refresh(null)
     }
 

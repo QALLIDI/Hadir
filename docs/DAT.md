@@ -91,6 +91,9 @@ Sub-screens have a "Back" link and no bottom bar: Badge & detection, Privacy & b
 | Merge window | 5 min: signals in the same direction merge into one event |
 | GPS flap | An exit followed by an entry within 3 min, with no badge and nothing manual, is cancelled |
 | One badge, two witnesses | Only STid's success screen proves a badge and gives the real time (`STID`). While that screen is read, a pass at the reader (`READER`) makes no move (V2.10.1): it is kept as a raw signal and can only time a move GPS or Wi-Fi detected. When STid reading is off (`readerAlone`, payload `stid_off`), the reader records the move, shown as "Near the reader · badge not confirmed": no `badgeAt`, no goal or XP. The screen within 120 s is the same pass: the event takes the screen's time and becomes a real badge; both raw signals are kept. Before V2.10 the reader was stored as `STID`; that history is not rewritten |
+| By hand + badge | A move added by hand and a badge next to it are one move: the badge gives the time, the hand-made one the direction (badge up to 5 min after or before when it arrives; `ManualMatch` within 120 s for stored ones) |
+| Correct a move | Tap a move on Today: turn its direction round (MANUAL joins its sources) or remove it. A badge STid confirmed can't be removed. Always an audit revision; raw signals untouched |
+| STid reading off | On a work day, a notification opens the accessibility settings as soon as Hadir notices |
 | Late signal | A GPS/Wi-Fi signal older than the last move never adds or cancels one; within 5 min and the same direction, it only adds its source |
 | Missed-badge alert | 2 min after a detected-only move (1–10 min) |
 | **Day closes by itself** | Outside for 30 min with no new entry (`autoEndAfter`): the day closes at the last exit, and "Resume the day" disappears. Any new entry reopens it, so a longer break is still counted in full. Derived on read, never stored. The break-limit alert still fires |

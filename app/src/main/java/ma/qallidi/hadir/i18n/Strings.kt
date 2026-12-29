@@ -91,6 +91,14 @@ interface Strings {
     val eventDetected: String
     val eventConfirmed: String
     val eventAtReader: String
+    val fixMove: String
+    val wasEntry: String
+    val wasExit: String
+    val removeMove: String
+    val badgeStays: String
+    val fixNote: String
+    fun sinceManual(t: String): String
+    fun leftManual(t: String): String
     val srcReader: String
     val verdictAtReader: String
     val eventManual: String

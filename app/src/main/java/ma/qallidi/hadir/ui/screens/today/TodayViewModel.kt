@@ -63,6 +63,9 @@ sealed interface TodayEvent {
     /** Debug-only buttons until real detection lands (M2 geofence, M3 STid + Wi-Fi). */
     data class TestSignal(val source: SignalSource, val kind: SignalKind) : TodayEvent
     data class AddManual(val direction: Direction, val at: Instant, val reason: String, val note: String?) : TodayEvent
+    /** Correct a move of the list: other direction, or not a move at all. */
+    data class Flip(val event: PresenceEvent) : TodayEvent
+    data class Remove(val event: PresenceEvent) : TodayEvent
     /** "Finish the day" before the target (or undo it). */
     data class SetDayEnded(val ended: Boolean) : TodayEvent
 }
@@ -129,6 +132,8 @@ class TodayViewModel @Inject constructor(
             when (event) {
                 is TodayEvent.TestSignal -> recorder.record(Signal(event.source, event.kind, clock.instant()))
                 is TodayEvent.AddManual -> recorder.addManual(event.direction, event.at, event.reason, event.note)
+                is TodayEvent.Flip -> recorder.flip(event.event)
+                is TodayEvent.Remove -> recorder.remove(event.event)
                 is TodayEvent.SetDayEnded -> recorder.setDayEnded(repo.dayOf(clock.instant()), event.ended)
             }
         }

@@ -155,6 +155,7 @@ fun TodayScreen(
     val s = state.summary
     val fmt = { i: Instant -> Formats.time(i.atZone(state.zone).toLocalTime()) }
     var sheetFor by remember { mutableStateOf<Direction?>(null) }
+    var fixing by remember { mutableStateOf<PresenceEvent?>(null) }
     var confirmFinish by remember { mutableStateOf(false) }
     LaunchedEffect(quickFix) {
         if (quickFix) {
@@ -217,7 +218,7 @@ fun TodayScreen(
             if (state.events.isEmpty()) {
                 Text(t.noMoves, color = c.muted, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
             }
-            state.events.asReversed().forEachIndexed { i, e -> MoveRow(e, fmt, last = i == state.events.size - 1) }
+            state.events.asReversed().forEachIndexed { i, e -> MoveRow(e, fmt, last = i == state.events.size - 1) { fixing = e } }
         }
 
         if (BuildConfig.DEBUG) TestSignals(onEvent)
@@ -248,6 +249,15 @@ fun TodayScreen(
                 ) { Text(t.finishDay, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text(t.cancel, color = c.ink2) } },
+        )
+    }
+
+    fixing?.let { e ->
+        FixMoveSheet(
+            e, fmt(e.at),
+            onDismiss = { fixing = null },
+            onFlip = { fixing = null; onEvent(TodayEvent.Flip(e)) },
+            onRemove = { fixing = null; onEvent(TodayEvent.Remove(e)) },
         )
     }
 
@@ -344,6 +354,7 @@ private fun Hero(state: TodayUiState, fmt: (Instant) -> String, onResume: () -> 
                         )
                         val badged = last.realBadge
                         val line = when {
+                            last.manual -> if (inside) t.sinceManual(fmt(since)) else t.leftManual(fmt(since))
                             inside && badged -> t.sinceBadge(fmt(since))
                             inside -> t.sinceDetected(fmt(since))
                             badged -> t.leftBadge(fmt(since))
@@ -504,14 +515,14 @@ private fun GoalsCard(day: DayGame, state: TodayUiState) {
 }
 
 @Composable
-private fun MoveRow(e: PresenceEvent, fmt: (Instant) -> String, last: Boolean) {
+private fun MoveRow(e: PresenceEvent, fmt: (Instant) -> String, last: Boolean, onFix: () -> Unit) {
     val c = Hadir.colors
     val t = Hadir.strings
     val badged = e.realBadge
     val weak = !e.acknowledged
     val isIn = e.direction == Direction.IN
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onFix).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Pill(
@@ -541,8 +552,34 @@ private fun MoveRow(e: PresenceEvent, fmt: (Instant) -> String, last: Boolean) {
             Text(e.sources.joinToString(" + ") { it.label(t) }, fontSize = 12.sp, color = c.muted, maxLines = 1)
         }
         Text(fmt(e.at), style = NumberStyle, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+        Spacer(Modifier.width(8.dp))
+        Icon(Icons.Filled.Edit, contentDescription = t.fixMove, tint = c.muted, modifier = Modifier.size(14.dp))
     }
     if (!last) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(c.line))
+}
+
+/** Tap on a move: it was the other direction, or it never happened. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FixMoveSheet(e: PresenceEvent, time: String, onDismiss: () -> Unit, onFlip: () -> Unit, onRemove: () -> Unit) {
+    val c = Hadir.colors
+    val t = Hadir.strings
+    val isIn = e.direction == Direction.IN
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.card) {
+        Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(t.fixMove, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 22.sp), color = c.ink)
+            Text("${if (isIn) t.entered else t.left} · $time · ${e.sources.joinToString(" + ") { it.label(t) }}", color = c.ink2, fontSize = 14.sp)
+            HButton(if (isIn) t.wasExit else t.wasEntry, onClick = onFlip, kind = ButtonKind.GOLD)
+            if (e.realBadge) {
+                Text(t.badgeStays, fontSize = 13.sp, color = c.muted)
+            } else {
+                OutlinedButton(onClick = onRemove, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), border = BorderStroke(1.dp, c.border)) {
+                    Text(t.removeMove, color = c.outsideText, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Text(t.fixNote, fontSize = 13.sp, color = c.muted)
+        }
+    }
 }
 
 private fun SignalSource.label(t: Strings) = when (this) {

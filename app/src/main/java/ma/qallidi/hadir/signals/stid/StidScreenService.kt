@@ -42,6 +42,9 @@ class StidScreenService : AccessibilityService() {
 
     override fun onServiceConnected() {
         connected = true
+        // Clears the "reading is off" notification.
+        val deps = applicationContext.receiverEntryPoint()
+        deps.scope().launch { deps.alerts().refresh(null) }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {

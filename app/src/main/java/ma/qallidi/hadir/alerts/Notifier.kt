@@ -145,6 +145,22 @@ class Notifier @Inject constructor(
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    /** STid's screen can't be read any more (Android or Honor turned the service off): opens the right settings page. */
+    fun stidOff(title: String, text: String) {
+        val open = PendingIntent.getActivity(
+            context, 5, Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        post(
+            ID_STID_OFF,
+            base(CH_MISSED, title, text).setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text)).build(),
+        )
+    }
+
+    fun cancelStidOff() = manager.cancel(ID_STID_OFF)
+
     fun cancelMove() = manager.cancel(ID_MOVE)
 
     @SuppressLint("MissingPermission")
@@ -162,6 +178,7 @@ class Notifier @Inject constructor(
         const val CH_MISSED = "missed_badge"
         private const val ID_TRACKING = 1
         private const val ID_MOVE = 2
+        private const val ID_STID_OFF = 5
         private const val ID_ALERT_BASE = 10
     }
 }
