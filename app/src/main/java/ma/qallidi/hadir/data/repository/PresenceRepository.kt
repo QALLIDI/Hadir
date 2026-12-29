@@ -91,6 +91,7 @@ class PresenceRepository @Inject constructor(
     /** Cleans the phantom moves an older version may have stored today. */
     suspend fun cleanDay(day: LocalDate) = db.withTransaction {
         repairDoubles(day, clock.millis())
+        repairPasses(day, clock.millis())
         dropRedundant(day.toString(), clock.millis())
     }
 
@@ -103,14 +104,29 @@ class PresenceRepository @Inject constructor(
             listOf("reader", "screen").firstOrNull { "\"via\":\"$it\"" in payload }?.let { Instant.ofEpochMilli(s.atUtc) to it }
         }.toMap()
         val rows = events.getDay(day.toString())
-        val repair = DoubleBadge.repair(rows.map { it.toDomain() }, via)
+        apply(DoubleBadge.repair(rows.map { it.toDomain() }, via), rows, now, "Same badge seen by the reader and by STid's screen")
+    }
+
+    /** Reader passes V2.10 stored as moves while STid's screen was being read. Those kept on purpose say "stid_off". */
+    private suspend fun repairPasses(day: LocalDate, now: Long) {
+        val from = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val to = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+        val passes = signals.find(SignalSource.READER.name, SignalKind.BADGE.name, from, to)
+            .filter { "stid_off" !in it.payloadJson.orEmpty() }.map { Instant.ofEpochMilli(it.atUtc) }.toSet()
+        if (passes.isEmpty()) return
+        val rows = events.getDay(day.toString())
+        val repair = DoubleBadge.repairPasses(rows.map { it.toDomain() }, passes, WorkRules().badgeConfirmWindow)
+        apply(repair, rows, now, "Walked past the reader, no badge on STid's screen")
+    }
+
+    private suspend fun apply(repair: DoubleBadge.Repair, rows: List<PresenceEventEntity>, now: Long, reason: String) {
         repair.removed.forEach { e ->
             val row = rows.first { it.id == e.id }
             events.delete(row)
             events.insertRevision(
                 PresenceEventRevisionEntity(
                     eventId = row.id, oldJson = "{\"direction\":\"${row.direction}\",\"atUtc\":${row.atUtc},\"sources\":\"${row.sources}\"}",
-                    newJson = "{\"deleted\":true}", changedAt = now, reason = "Same badge seen by the reader and by STid's screen",
+                    newJson = "{\"deleted\":true}", changedAt = now, reason = reason,
                 ),
             )
         }
@@ -120,7 +136,7 @@ class PresenceRepository @Inject constructor(
             events.insertRevision(
                 PresenceEventRevisionEntity(
                     eventId = row.id, oldJson = "{\"direction\":\"${row.direction}\"}", newJson = "{\"direction\":\"${e.direction.name}\"}",
-                    changedAt = now, reason = "Direction was swapped by a badge counted twice",
+                    changedAt = now, reason = "Direction was swapped by a move that was not one",
                 ),
             )
         }
@@ -188,7 +204,8 @@ class PresenceRepository @Inject constructor(
         }
         val now = clock.millis()
         val before = rows.getOrNull(idx - 1)?.direction ?: Direction.OUT.name
-        val passBy = idx == rows.lastIndex && before == dir.name
+        // A badge STid accepted is never a walk-past: the move before it was missed, so only the direction is fixed.
+        val passBy = idx == rows.lastIndex && before == dir.name && SignalSource.STID.name !in row.sources.split(',')
         if (passBy) {
             events.delete(row)
             events.insertRevision(

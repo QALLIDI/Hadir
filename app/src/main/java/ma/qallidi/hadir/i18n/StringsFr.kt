@@ -315,7 +315,7 @@ object StringsFr : Strings {
     override val sigGps = "GPS · secours"
     override val sigWifi = "Wi-Fi du bureau"
     override val readerTitle = "Lecteur de badge"
-    override val readerRule = "L'écran de succès STid donne l'heure réelle. Près du lecteur sans cet écran, le passage est gardé comme « badge non confirmé ». Le GPS et le Wi-Fi détectent seulement une entrée ou une sortie."
+    override val readerRule = "L'écran de succès STid donne l'heure réelle. Passer près du lecteur sans cet écran ne change rien. Si la lecture STid est coupée, le passage est gardé comme « badge non confirmé ». Le GPS et le Wi-Fi détectent seulement une entrée ou une sortie."
     override val detectAtReader = "Détecter les badges au lecteur"
     override val allowNearbyFirst = "Autorisez d'abord « Appareils à proximité » dans Configuration."
     override val findReader = "Trouver mon lecteur"

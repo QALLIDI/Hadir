@@ -51,6 +51,20 @@ class FusionEngineTest {
         assertEquals(setOf(SignalSource.READER, SignalSource.STID), e[1].sources)
     }
 
+    @Test fun `29-12, walking past the reader without a badge changes nothing`() {
+        val stidRead = ma.qallidi.hadir.domain.model.WorkRules(readerAlone = false)
+        val events = replay(badge("07:47"))
+        assertTrue(FusionEngine.apply(events, reader("12:10"), stidRead) is FusionChange.Ignored)
+        val exit = FusionEngine.apply(events, badge("12:15"), stidRead) as FusionChange.Added
+        assertEquals(Direction.OUT, exit.event.direction)
+        // It may still time a move that GPS detected, and a badge a few minutes later confirms that same move.
+        val gps = events + PresenceEvent(direction = Direction.OUT, at = at("12:08"), sources = setOf(SignalSource.GEOFENCE))
+        val timed = (FusionEngine.apply(gps, reader("12:10"), stidRead) as FusionChange.Merged).after
+        assertFalse(timed.realBadge)
+        val confirmed = (FusionEngine.apply(events + timed, badge("12:15"), stidRead) as FusionChange.Merged).after
+        assertEquals(Direction.OUT to at("12:15"), confirmed.direction to confirmed.at)
+    }
+
     @Test fun `the reader alone makes the move but not a badge`() {
         val e = replay(gpsIn("07:40"), reader("07:47"), reader("12:49"), reader("12:59"), gpsIn("13:01"))
         assertEquals(listOf(Direction.IN, Direction.OUT, Direction.IN), e.map { it.direction })

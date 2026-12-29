@@ -335,7 +335,7 @@ object StringsAr : Strings {
     override val sigGps = "GPS · احتياطي"
     override val sigWifi = "واي فاي المكتب"
     override val readerTitle = "قارئ البطاقات"
-    override val readerRule = "شاشة النجاح في STid تعطي الوقت الحقيقي. قرب القارئ من دونها، يُحفظ المرور على أنه «بطاقة غير مؤكَّدة». أما GPS والواي فاي فيرصدان الدخول أو الخروج فقط."
+    override val readerRule = "شاشة النجاح في STid تعطي الوقت الحقيقي. المرور قرب القارئ من دونها لا يغيّر شيئًا. إذا كانت قراءة STid متوقفة، يُحفظ المرور على أنه «بطاقة غير مؤكَّدة». أما GPS والواي فاي فيرصدان الدخول أو الخروج فقط."
     override val detectAtReader = "رصد البطاقة عند القارئ"
     override val allowNearbyFirst = "اسمح أولًا بـ«الأجهزة القريبة» في الإعداد."
     override val findReader = "ابحث عن قارئي"

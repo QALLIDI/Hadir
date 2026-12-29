@@ -2,7 +2,9 @@ package ma.qallidi.hadir.domain.engine
 
 import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.PresenceEvent
+import ma.qallidi.hadir.domain.model.SignalSource
 import ma.qallidi.hadir.domain.model.realBadge
+import ma.qallidi.hadir.domain.model.unconfirmedAtReader
 import java.time.Duration
 import java.time.Instant
 
@@ -19,6 +21,34 @@ object DoubleBadge {
         lastVia != via && Duration.between(lastAt, at).abs() <= WINDOW
 
     data class Repair(val removed: List<PresenceEvent>, val flipped: List<PresenceEvent>)
+
+    /**
+     * V2.10 turned a pass at the reader into a move even while STid's screen was read, so the real badge that
+     * followed got the opposite direction. Drops those passes and turns the badges after them back.
+     * @param passes times of reader passes recorded that way.
+     */
+    fun repairPasses(events: List<PresenceEvent>, passes: Set<Instant>, window: Duration): Repair {
+        val removed = mutableListOf<PresenceEvent>()
+        val flipped = mutableListOf<PresenceEvent>()
+        var direction: Direction? = null
+        events.forEachIndexed { i, e ->
+            val next = events.drop(i + 1).firstOrNull { it.realBadge }
+            // With GPS or Wi-Fi behind it, only a badge soon after shows it was the same move.
+            val alone = e.sources == setOf(SignalSource.READER)
+            if (e.unconfirmedAtReader && !e.manual && SignalSource.MANUAL !in e.sources && e.at in passes &&
+                events.take(i).any { it.realBadge } && next != null && (alone || Duration.between(e.at, next.at) <= window)
+            ) {
+                removed += e
+            } else if (removed.isNotEmpty() && !e.manual && e.direction == direction && (e.realBadge || e.unconfirmedAtReader)) {
+                val turned = if (e.direction == Direction.IN) Direction.OUT else Direction.IN
+                flipped += e.copy(direction = turned)
+                direction = turned
+            } else {
+                direction = e.direction
+            }
+        }
+        return Repair(removed, flipped)
+    }
 
     /**
      * Doubles already stored in a day. After the first one, "in" and "out" were swapped for every badge that

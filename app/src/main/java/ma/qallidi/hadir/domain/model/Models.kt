@@ -61,6 +61,8 @@ data class WorkRules(
     val dayEnded: Boolean = false,
     /** Outside this long with no new entry: the day closes by itself. Null = never. */
     val autoEndAfter: Duration? = Duration.ofMinutes(30),
+    /** May a pass at the reader make a move by itself? Only while Hadir can't read STid's screen; otherwise no badge = no move. */
+    val readerAlone: Boolean = true,
 )
 
 /** A real badge: STid's success screen was seen. Being near the reader, GPS, Wi-Fi and a manual "I badged" never count. */

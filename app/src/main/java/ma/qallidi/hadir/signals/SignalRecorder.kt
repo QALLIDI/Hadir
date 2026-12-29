@@ -20,10 +20,10 @@ class SignalRecorder @Inject constructor(
     private val alerts: AlertCoordinator,
     private val positions: ma.qallidi.hadir.signals.position.PositionChecker,
 ) {
-    suspend fun record(signal: Signal, payloadJson: String? = null): FusionChange {
+    suspend fun record(signal: Signal, payloadJson: String? = null, readerAlone: Boolean = true): FusionChange {
         val s = settings.current()
         settings.setLastSignal(signal.at.toEpochMilli())
-        val change = repo.record(signal, s.rules(), payloadJson)
+        val change = repo.record(signal, s.rules().copy(readerAlone = readerAlone), payloadJson)
         // Back in after "Finish the day" reopens the day — but only on a real return (a badge, or a
         // manual entry), never on a GPS/Wi-Fi blip, so lingering near the office can't resurrect a finished day.
         val realReturn = when (change) {

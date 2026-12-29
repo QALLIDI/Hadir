@@ -8,7 +8,6 @@ import ma.qallidi.hadir.domain.model.SignalSource
 import ma.qallidi.hadir.domain.model.WorkRules
 import ma.qallidi.hadir.domain.model.realBadge
 import ma.qallidi.hadir.domain.model.acknowledged
-import ma.qallidi.hadir.domain.model.unconfirmedAtReader
 import java.time.Duration
 import java.time.Instant
 
@@ -29,7 +28,8 @@ sealed interface FusionChange {
  * - A badge attaches to the last event that was only detected (no badge yet) if it comes within
  *   [WorkRules.badgeConfirmWindow];
  *   otherwise it means IN when outside and OUT when inside.
- * - The reader (Bluetooth) makes or times a move like a badge, but doesn't prove one. STid's success screen within
+ * - The reader (Bluetooth) only times a move GPS or Wi-Fi detected. It makes one by itself only when STid's screen
+ *   can't be read ([WorkRules.readerAlone]), and never proves a badge. STid's success screen within
  *   [DoubleBadge.WINDOW] is the same pass: the event takes the screen's time and becomes a real badge.
  * - A detection that arrives late, older than the last event, never adds a move.
  * - An exit followed by an entry within [WorkRules.flapThreshold] (no badge, not manual) is GPS drift:
@@ -59,7 +59,7 @@ object FusionEngine {
         }
 
         val confirmsDetected = isBadge && last != null && !last.realBadge && !last.manual &&
-            if (last.unconfirmedAtReader) {
+            if (last.sources == setOf(SignalSource.READER)) {
                 // Later than that, it's the next pass at the reader: a new move.
                 stid && samePass && (previous == null || previous.at.isBefore(signal.at))
             } else if (late) {
@@ -68,6 +68,10 @@ object FusionEngine {
             } else {
                 Duration.between(last.at, signal.at) <= rules.badgeConfirmWindow
             }
+        // STid's screen is being read, and it said nothing: walking past the reader is not an entry or an exit.
+        if (isBadge && !stid && !rules.readerAlone && !confirmsDetected) {
+            return FusionChange.Ignored("near the reader, no badge seen on STid's screen")
+        }
         if (confirmsDetected) {
             val detected = last!!
             val after = detected.copy(at = signal.at, badgeAt = if (stid) signal.at else null, sources = detected.sources + signal.source)

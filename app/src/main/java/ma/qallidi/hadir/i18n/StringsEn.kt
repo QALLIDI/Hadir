@@ -313,7 +313,7 @@ object StringsEn : Strings {
     override val sigGps = "GPS · backup"
     override val sigWifi = "Office Wi-Fi"
     override val readerTitle = "Badge reader"
-    override val readerRule = "STid’s success screen gives the real time. Near the reader without it, the move is kept as “badge not confirmed”. GPS and Wi-Fi only detect that you came in or went out."
+    override val readerRule = "STid’s success screen gives the real time. Walking past the reader without it changes nothing. If STid reading is off, the pass is kept as “badge not confirmed”. GPS and Wi-Fi only detect that you came in or went out."
     override val detectAtReader = "Detect badges at the reader"
     override val allowNearbyFirst = "Allow “Nearby devices” in Setup first."
     override val findReader = "Find my reader"

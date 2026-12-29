@@ -2,6 +2,7 @@
 
 ## V2 (December 2026)
 
+- **V2.10.1** Walking past the reader without a badge no longer makes a move while STid's screen is read; today's false exits are repaired. A badge STid accepted is never deleted as a walk-past.
 - **V2.10** Only STid's success screen confirms a badge, and its time replaces the reader's. Near the reader without it: "badge not confirmed".
 - **V2.9.3** The day closes by itself after 30 min outside without a new entry; "Resume the day" is then hidden.
 - **V2.9.2** A badge seen by both the reader and STid's screen counts once; doubles stored today are repaired.

@@ -1,6 +1,9 @@
 package ma.qallidi.hadir.signals.reader
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.sync.withLock
+import ma.qallidi.hadir.signals.Permissions
 import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.data.prefs.StidLog
 import ma.qallidi.hadir.data.prefs.StidLogEntry
@@ -23,6 +26,7 @@ import javax.inject.Singleton
 /** Turns reader sightings into passes at the reader, one at a time. */
 @Singleton
 class ReaderProcessor @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val settings: SettingsRepository,
     private val recorder: SignalRecorder,
     private val log: StidLog,
@@ -45,9 +49,11 @@ class ReaderProcessor @Inject constructor(
         state = next
         if (!badge) return@withLock
 
-        // Next to the reader: records the entry/exit by itself, but only STid's screen makes it a real badge.
+        // Next to the reader. While STid's screen is read, only a badge seen there makes a move; otherwise this is all we have.
+        val stidRead = s.stidEnabled && Permissions.status(context).stidRunning
         val signal = Signal(SignalSource.READER, SignalKind.BADGE, at)
-        val payload = JSONObject().put("via", StidLog.READER).put("rssi", rssi).put("reader", reader.name).toString()
+        val payload = JSONObject().put("via", StidLog.READER).put("rssi", rssi).put("reader", reader.name)
+            .apply { if (!stidRead) put("stid_off", true) }.toString()
         val title = "Reader ${reader.name.ifBlank { address.takeLast(5) }}"
         // STid's screen already recorded this badge: extra evidence, not another move.
         if (log.alreadySeen(StidLog.READER, at)) {
@@ -55,11 +61,11 @@ class ReaderProcessor @Inject constructor(
             log.add(StidLogEntry(StidNotice(SOURCE, address, title, "$rssi dBm · same badge as STid's screen", false, at), StidVerdict.DUPLICATE))
             return@withLock
         }
-        val change = recorder.record(signal, payload)
+        val change = recorder.record(signal, payload, readerAlone = !stidRead)
         val what = when (change) {
             is FusionChange.Added -> if (change.event.direction == Direction.IN) "entry recorded" else "exit recorded"
             is FusionChange.Merged -> "confirmed your move"
-            else -> "no change"
+            else -> "not a move without STid's screen"
         }
         log.add(
             StidLogEntry(
