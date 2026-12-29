@@ -16,6 +16,7 @@ import ma.qallidi.hadir.domain.engine.DurationFormatter
 import ma.qallidi.hadir.domain.engine.FusionChange
 import ma.qallidi.hadir.domain.health.DetectionHealth
 import ma.qallidi.hadir.signals.Permissions
+import ma.qallidi.hadir.signals.stid.StidScreenService
 import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.PresenceEvent
 import ma.qallidi.hadir.domain.model.acknowledged
@@ -91,14 +92,25 @@ class AlertCoordinator @Inject constructor(
         }
 
         val rules = calendar.rulesFor(repo.dayOf(now))
+        val summary = DayCalculator.summarize(events, now, zone, rules)
+        // The day is over: quiet until tomorrow, or until a new entry.
+        StidScreenService.quietUntil = if (summary.over) {
+            repo.dayOf(now).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        } else {
+            0L
+        }
+        if (summary.over) {
+            AlertType.entries.forEach { notifier.cancelAlert(it) }
+            if (change == null) notifier.cancelMove()
+        }
         // On a work day, say so at once: every badge made meanwhile is lost.
-        if (s.stidEnabled && s.workplace != null && !rules.dailyTarget.isZero && !Permissions.status(context).stidScreen) {
+        if (!summary.over && s.stidEnabled && s.workplace != null && !rules.dailyTarget.isZero && !Permissions.status(context).stidScreen) {
             t.hIssue(DetectionHealth.Issue.STID_OFF).let { (title, text) -> notifier.stidOff(title, text) }
         } else {
             notifier.cancelStidOff()
         }
         val last = events.lastOrNull()
-        val finished = DayCalculator.summarize(events, now, zone, rules).finished
+        val finished = summary.finished
         // No running timer once the day is done (left after reaching the target).
         if (last == null || finished) notifier.cancelTracking() else notifier.tracking(last.direction == Direction.IN, last.at, t)
 

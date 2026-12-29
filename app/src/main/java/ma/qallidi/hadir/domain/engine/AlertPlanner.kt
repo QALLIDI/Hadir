@@ -25,6 +25,7 @@ object AlertPlanner {
 
     fun plan(events: List<PresenceEvent>, now: Instant, zone: ZoneId, rules: WorkRules = WorkRules()): List<PlannedAlert> {
         val s = DayCalculator.summarize(events, now, zone, rules)
+        if (s.over) return emptyList()
         val out = mutableListOf<PlannedAlert>()
 
         openBreak(events, now, zone, rules)?.takeIf { it.open && rules.expectLunch }?.let { lunch ->
@@ -35,7 +36,7 @@ object AlertPlanner {
             out += PlannedAlert(AlertType.TARGET_REACHED, now.plus(rules.dailyTarget.minus(s.inside)))
         }
         events.maxByOrNull { it.at }?.let { last ->
-            if (!s.isInside && !s.finished) rules.autoEndAfter?.let { out += PlannedAlert(AlertType.DAY_CLOSED, last.at.plus(it)) }
+            if (!s.isInside && !s.autoEnded) rules.autoEndAfter?.let { out += PlannedAlert(AlertType.DAY_CLOSED, last.at.plus(it)) }
             if (!last.acknowledged) out += PlannedAlert(AlertType.MISSED_BADGE, last.at.plus(rules.missedBadgeDelay))
         }
         return out.filter { it.at.isAfter(now) }
@@ -43,6 +44,7 @@ object AlertPlanner {
 
     fun isDue(type: AlertType, events: List<PresenceEvent>, now: Instant, zone: ZoneId, rules: WorkRules = WorkRules()): Boolean {
         val s = DayCalculator.summarize(events, now, zone, rules)
+        if (s.over) return false
         val lunchElapsed: Duration? = openBreak(events, now, zone, rules)?.takeIf { it.open && rules.expectLunch }?.duration
         return when (type) {
             AlertType.LUNCH_WARNING -> lunchElapsed != null &&

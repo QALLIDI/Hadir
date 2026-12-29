@@ -46,6 +46,13 @@ class AlertPlannerTest {
         assertFalse(AlertType.DAY_CLOSED in planAt(out + ev(Direction.IN, "12:50"), "12:55"))
     }
 
+    @Test fun `nothing is planned or due once the day is over`() {
+        val day = listOf(ev(Direction.IN, "08:00"), ev(Direction.OUT, "16:24", badged = false))
+        assertEquals(at("16:54"), planAt(day, "16:25")[AlertType.DAY_CLOSED])
+        assertTrue(planAt(day, "16:54").isEmpty())
+        assertFalse(AlertPlanner.isDue(AlertType.MISSED_BADGE, day, at("16:55"), zone))
+    }
+
     @Test fun `exit without badge plans the missed badge alert`() {
         val p = planAt(listOf(ev(Direction.IN, "08:45"), ev(Direction.OUT, "12:36", badged = false)), "12:36")
         assertEquals(at("12:38"), p[AlertType.MISSED_BADGE])

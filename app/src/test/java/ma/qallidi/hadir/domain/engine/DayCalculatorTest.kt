@@ -49,6 +49,22 @@ class DayCalculatorTest {
         assertEquals(Duration.ofMinutes(52), back.lunch!!.duration)
     }
 
+    @Test fun `the day is over after the hours, by hand or an afternoon exit, never during a long break`() {
+        fun over(t: String, vararg e: PresenceEvent, ended: Boolean = false) =
+            DayCalculator.summarize(e.toList(), at(t), zone, ma.qallidi.hadir.domain.model.WorkRules(dayEnded = ended)).over
+        val entry = ev(Direction.IN, "08:00")
+        assertTrue(over("16:25", entry, ev(Direction.OUT, "16:24")))
+        assertFalse(over("13:10", entry, ev(Direction.OUT, "12:15"))) // closed, but the return badge must be read
+        assertFalse(over("15:40", entry, ev(Direction.OUT, "15:20")))
+        assertTrue(over("15:50", entry, ev(Direction.OUT, "15:20")))
+        assertTrue(over("12:20", entry, ev(Direction.OUT, "12:15"), ended = true))
+        assertFalse(over("17:00", entry, ev(Direction.OUT, "16:24"), ev(Direction.IN, "16:50")))
+        // Only GPS says I left: wait before going quiet, the badge may still come.
+        val gps = PresenceEvent(direction = Direction.OUT, at = at("16:20"), sources = setOf(SignalSource.GEOFENCE))
+        assertFalse(over("16:24", entry, gps))
+        assertTrue(over("16:50", entry, gps))
+    }
+
     @Test fun `a day finished by hand can be resumed until it closes by itself`() {
         val out = listOf(ev(Direction.IN, "08:45"), ev(Direction.OUT, "16:00"))
         val rules = ma.qallidi.hadir.domain.model.WorkRules(dayEnded = true)

@@ -61,6 +61,11 @@ class StidScreenService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
         if (e.packageName?.toString() != StidRules.DEFAULT_PACKAGE) return
+        if (quiet()) {
+            // The day is over: nothing on the screen is looked at.
+            showing = false
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         if (now - lastEventAt > VISIT_GAP_MS) {
             found = false
@@ -127,6 +132,24 @@ class StidScreenService : AccessibilityService() {
         var connected = false
             private set
 
+        /**
+         * Day over: STid's screen is ignored until this time (UTC millis, next midnight). It ends by itself, unlike
+         * switching the service off, which only the user could undo. A process restart just forgets it.
+         */
+        @Volatile
+        var quietUntil = 0L
+
+        @Volatile
+        private var awakeUntil = 0L
+
+        /** Back at the reader after the day was over: a badge may be coming. */
+        fun wake() {
+            awakeUntil = System.currentTimeMillis() + AWAKE_MS
+        }
+
+        private fun quiet(): Boolean = System.currentTimeMillis().let { it < quietUntil && it > awakeUntil }
+
+        private const val AWAKE_MS = 5 * 60_000L
         private const val VISIT_GAP_MS = 60_000L
         private const val VISIT_NOTE_MS = 15_000L
         private const val RECHECK_MS = 700L

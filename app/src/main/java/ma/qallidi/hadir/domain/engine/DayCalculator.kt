@@ -5,6 +5,7 @@ import ma.qallidi.hadir.domain.model.Direction
 import ma.qallidi.hadir.domain.model.Interval
 import ma.qallidi.hadir.domain.model.PresenceEvent
 import ma.qallidi.hadir.domain.model.WorkRules
+import ma.qallidi.hadir.domain.model.realBadge
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -50,6 +51,15 @@ object DayCalculator {
         }
         val remaining = rules.dailyTarget.minus(insideMinutes).let { if (it.isNegative) Duration.ZERO else it }
 
+        // A break over 30 min also closes the day, so "over" needs more: hours done, "Finish the day", or an afternoon exit.
+        // And a sure exit: GPS drift at the office must not silence the real badge that follows.
+        val last = sorted.lastOrNull()
+        val sureExit = last != null && (last.realBadge || last.manual || rules.dayEnded || autoEnded)
+        val over = finished && sureExit && (
+            remaining.isZero || rules.dayEnded ||
+                last?.at?.atZone(zone)?.toLocalTime()?.isAfter(rules.lunchWindowEnd) == true
+            )
+
         val lunch = outs.firstOrNull { o ->
             val t = o.start.atZone(zone).toLocalTime()
             !t.isBefore(rules.lunchWindowStart) && !t.isAfter(rules.lunchWindowEnd) &&
@@ -72,6 +82,7 @@ object DayCalculator {
             doneAt = doneAt,
             finished = finished,
             autoEnded = autoEnded,
+            over = over,
         )
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.sync.withLock
 import ma.qallidi.hadir.signals.Permissions
+import ma.qallidi.hadir.signals.stid.StidScreenService
 import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.data.prefs.StidLog
 import ma.qallidi.hadir.data.prefs.StidLogEntry
@@ -48,6 +49,7 @@ class ReaderProcessor @Inject constructor(
         val (next, badge) = ReaderProximity.onSample(state, rssi, at, ReaderRules(thresholdDbm = s.readerThresholdDbm))
         state = next
         if (!badge) return@withLock
+        StidScreenService.wake()
 
         // Next to the reader. While STid's screen is read, only a badge seen there makes a move; otherwise this is all we have.
         val stidRead = s.stidEnabled && Permissions.status(context).stidRunning

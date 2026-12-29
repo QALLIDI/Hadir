@@ -97,6 +97,7 @@ Sub-screens have a "Back" link and no bottom bar: Badge & detection, Privacy & b
 | Late signal | A GPS/Wi-Fi signal older than the last move never adds or cancels one; within 5 min and the same direction, it only adds its source |
 | Missed-badge alert | 2 min after a detected-only move (1–10 min) |
 | **Day closes by itself** | Outside for 30 min with no new entry (`autoEndAfter`): the day closes at the last exit, and "Resume the day" disappears. Any new entry reopens it, so a longer break is still counted in full. Derived on read, never stored. The break-limit alert still fires |
+| Day over | `DaySummary.over`: finished with a sure exit, and hours done, or Finish the day, or an exit after 15:00. No more notifications, and STid's screen is ignored until midnight (`StidScreenService.quietUntil`). A new entry or a pass at the reader wakes it. The service itself stays on: Android would not let Hadir switch it back on. A day closed during a long break is not over |
 | **Finish the day (v2)** | When outside, with events today and the target not reached, the user can end the day. The timer stops and time after the last exit is no longer "outside". The day shows "Day ended early" with the missing time. **Resume the day** undoes it, and any new entry (badge or manual) reopens the day automatically. |
 | Day finished (automatic) | Outside after reaching the target: the day is over, no timer |
 | Geofence radius | 150 m, centred on the saved desk |

@@ -5,6 +5,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
 import ma.qallidi.hadir.data.prefs.SettingsRepository
 import ma.qallidi.hadir.data.repository.CalendarRepository
+import ma.qallidi.hadir.data.repository.PresenceRepository
+import ma.qallidi.hadir.domain.engine.DayCalculator
 import ma.qallidi.hadir.domain.health.DetectionHealth
 import java.time.Clock
 import java.time.Duration
@@ -23,6 +25,7 @@ class DetectionHealthRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settings: SettingsRepository,
     private val calendar: CalendarRepository,
+    private val presence: PresenceRepository,
     private val clock: Clock,
     private val zone: ZoneId,
 ) {
@@ -42,7 +45,11 @@ class DetectionHealthRepository @Inject constructor(
         val today = now.atZone(zone).toLocalDate()
         val isWorkDay = runCatching { calendar.currentContext().plan(today).targetMinutes > 0 }.getOrDefault(true)
         val lt = now.atZone(zone).toLocalTime()
-        val withinWorkHours = isWorkDay && !lt.isBefore(workStart) && lt.isBefore(workEnd)
+        // Nothing is expected any more once the day is over.
+        val over = runCatching {
+            DayCalculator.summarize(presence.eventsOn(today), now, zone, calendar.rulesFor(today)).over
+        }.getOrDefault(false)
+        val withinWorkHours = isWorkDay && !over && !lt.isBefore(workStart) && lt.isBefore(workEnd)
         val last = settings.lastSignal()
         val minsSince = last?.let { Duration.ofMillis(now.toEpochMilli() - it).toMinutes() }
 

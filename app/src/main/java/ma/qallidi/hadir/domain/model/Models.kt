@@ -90,4 +90,6 @@ data class DaySummary(
     val finished: Boolean = false,
     /** Closed by itself after [WorkRules.autoEndAfter] outside: only a new entry reopens it, there is nothing to resume. */
     val autoEnded: Boolean = false,
+    /** Finished for good, not just a long break: no more notifications, and STid's screen is not read. A new entry undoes it. */
+    val over: Boolean = false,
 )
